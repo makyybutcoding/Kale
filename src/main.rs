@@ -20,7 +20,7 @@ use argon2::{
     Argon2,
 };
 use axum::{
-    extract::{ConnectInfo, Path, Query, State},
+    extract::{Path, Query, State},
     http::{header, HeaderMap, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
     routing::{delete, get, post, put},
@@ -77,8 +77,8 @@ fn bad(msg: &'static str) -> AppError {
 
 // ---------------------------------------------------------------------------
 // Kaba kuvvet koruması
-//  - Cihaz (IP) + şirket bazında kademeli engel: bans.rs (kalıcı, veritabanında)
-//  - Şirket genelinde kısa süreli tavan: çok sayıda farklı IP'den gelen denemelere karşı
+//  - Hesap bazında kademeli engel: bans.rs (kalıcı, veritabanında)
+//  - Şirket genelinde kısa süreli tavan: farklı adlarla art arda denemelere karşı
 // ---------------------------------------------------------------------------
 
 #[derive(Default)]
@@ -87,7 +87,7 @@ struct Limiter {
 }
 
 const LIMIT_WINDOW: u64 = 300;
-const LIMIT_PER_COMPANY: u32 = 60;
+const LIMIT_PER_COMPANY: u32 = 40;
 
 impl Limiter {
     fn blocked(&mut self, company: &str) -> bool {
@@ -141,17 +141,17 @@ fn record_bad_attempt(
     kind: &str,
     company_key: &str,
     company_id: Option<i64>,
-    ip: &str,
+    who: &str,
     base_msg: &str,
 ) -> ApiResult<Response> {
     state.limiter.lock().unwrap().record_failure(company_key);
     let now = otp::now() as i64;
-    let (st, left) = bans::fail(&state.db.lock().unwrap(), bkey, kind, company_id, ip, now)?;
+    let (st, left) = bans::fail(&state.db.lock().unwrap(), bkey, kind, company_id, who, now)?;
     if let Some(r) = ban_response(st, now) {
         return Ok(r);
     }
     let hint = if left <= 2 {
-        format!(" {left} deneme hakkınız kaldı; sonra bu cihaz geçici olarak engellenir.")
+        format!(" {left} deneme hakkınız kaldı; sonra hesabınız geçici olarak engellenir.")
     } else {
         String::new()
     };
@@ -162,8 +162,20 @@ fn record_bad_attempt(
 // Yardımcılar
 // ---------------------------------------------------------------------------
 
+/// Şirket ve kişi adlarını karşılaştırmak için sadeleştirir: boşlukları teke indirir,
+/// küçük harfe çevirir. Türkçede I/ı/İ/i karışıklığı yüzünden ("İKİ", "iki", "IKI") dördü
+/// de aynı harf sayılır; Rust'ın standart küçültmesi "İ"yi noktalı bir "i̇"ye çevirdiği için
+/// bu harfler elle eşlenir.
 fn name_key(name: &str) -> String {
-    name.trim().split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
+    name.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .flat_map(|c| match c {
+            'İ' | 'I' | 'ı' => vec!['i'],
+            other => other.to_lowercase().collect(),
+        })
+        .collect()
 }
 
 fn random_bytes<const N: usize>() -> [u8; N] {
@@ -185,18 +197,6 @@ fn b64_len_ok(s: &str, min: usize, max: usize) -> bool {
         Ok(v) => v.len() >= min && v.len() <= max,
         Err(_) => false,
     }
-}
-
-fn client_ip(headers: &HeaderMap, addr: &SocketAddr) -> String {
-    // Ters vekil arkasında çalışırken KALE_TRUST_PROXY=1 ile X-Forwarded-For kullanılır.
-    if std::env::var("KALE_TRUST_PROXY").as_deref() == Ok("1") {
-        if let Some(v) = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()) {
-            if let Some(first) = v.split(',').next() {
-                return first.trim().to_string();
-            }
-        }
-    }
-    addr.ip().to_string()
 }
 
 fn session_cookie(state: &AppState, token: &str, max_age: u64) -> HeaderValue {
@@ -431,14 +431,12 @@ struct OwnerLogin {
 
 async fn login_owner(
     State(state): State<AppState>,
-    ConnectInfo(addr): ConnectInfo<SocketAddr>,
-    headers: HeaderMap,
     Json(req): Json<OwnerLogin>,
 ) -> ApiResult<Response> {
     let key = name_key(&req.name);
-    let ip = client_ip(&headers, &addr);
     const FAIL: &str = "Şirket adı veya yönetici parolası hatalı.";
-    let bkey = bans::key("owner", &key, &ip);
+    const OWNER_WHO: &str = "Ana yönetici";
+    let bkey = bans::key("owner", &key, "-");
     let now = otp::now() as i64;
     if let Some(r) = ban_response(bans::status(&state.db.lock().unwrap(), &bkey, now)?, now) {
         return Ok(r);
@@ -456,10 +454,10 @@ async fn login_owner(
         .optional()?
     };
     let Some((id, name, auth_hash, wrapped_dk, wrap_iv)) = row else {
-        return record_bad_attempt(&state, &bkey, "owner", &format!("owner:{key}"), None, &ip, FAIL);
+        return record_bad_attempt(&state, &bkey, "owner", &format!("owner:{key}"), None, OWNER_WHO, FAIL);
     };
     if !argon_verify(req.auth_key, auth_hash).await {
-        return record_bad_attempt(&state, &bkey, "owner", &format!("owner:{key}"), Some(id), &ip, FAIL);
+        return record_bad_attempt(&state, &bkey, "owner", &format!("owner:{key}"), Some(id), OWNER_WHO, FAIL);
     }
     bans::success(&state.db.lock().unwrap(), &bkey)?;
     let (token, ttl) = create_session(&state, id, "owner", "Yönetim")?;
@@ -479,12 +477,9 @@ struct StaffLogin {
 
 async fn login_staff(
     State(state): State<AppState>,
-    ConnectInfo(addr): ConnectInfo<SocketAddr>,
-    headers: HeaderMap,
     Json(req): Json<StaffLogin>,
 ) -> ApiResult<Response> {
     let key = name_key(&req.name);
-    let ip = client_ip(&headers, &addr);
     let display: String = req.display_name.trim().chars().take(48).collect();
     if display.chars().count() < 2 {
         return Err(bad("Lütfen adınızı ve soyadınızı girin."));
@@ -495,7 +490,7 @@ async fn login_staff(
     }
     let code: u32 = code_str.parse().map_err(|_| bad("Şirket şifresi 6 haneli olmalıdır."))?;
 
-    let bkey = bans::key("staff", &key, &ip);
+    let bkey = bans::key("staff", &key, &name_key(&display));
     let now = otp::now() as i64;
     if let Some(r) = ban_response(bans::status(&state.db.lock().unwrap(), &bkey, now)?, now) {
         return Ok(r);
@@ -518,7 +513,7 @@ async fn login_staff(
     };
     if !ok {
         let company_id = row.as_ref().map(|r| r.0);
-        return record_bad_attempt(&state, &bkey, "staff", &key, company_id, &ip, "Şirket adı veya şirket şifresi hatalı.");
+        return record_bad_attempt(&state, &bkey, "staff", &key, company_id, &display, "Şirket adı veya şirket şifresi hatalı.");
     }
     let (id, name, _, _) = row.unwrap();
     bans::success(&state.db.lock().unwrap(), &bkey)?;
@@ -614,7 +609,7 @@ async fn list_bans(State(state): State<AppState>, headers: HeaderMap) -> ApiResu
     let now = otp::now() as i64;
     let conn = state.db.lock().unwrap();
     let mut stmt = conn.prepare(
-        "SELECT id, kind, ip, level, banned_until, last_fail FROM bans
+        "SELECT id, kind, who, level, banned_until, last_fail FROM bans
          WHERE company_id = ?1 AND (banned_until = -1 OR banned_until > ?2)
          ORDER BY last_fail DESC",
     )?;
@@ -624,7 +619,7 @@ async fn list_bans(State(state): State<AppState>, headers: HeaderMap) -> ApiResu
             Ok(json!({
                 "id": r.get::<_, i64>(0)?,
                 "kind": r.get::<_, String>(1)?,
-                "ip": r.get::<_, String>(2)?,
+                "who": r.get::<_, String>(2)?,
                 "level": r.get::<_, i64>(3)?,
                 "permanent": until == bans::PERMANENT,
                 "banned_until": until,
@@ -635,7 +630,8 @@ async fn list_bans(State(state): State<AppState>, headers: HeaderMap) -> ApiResu
     Ok(Json(json!({ "bans": rows })))
 }
 
-/// Engeli kaldırır ve ceza seviyesini sıfırlar. Yönetici girişi engellerini yalnızca ana yönetici kaldırabilir.
+/// Engeli kaldırır ve ceza seviyesini sıfırlar. Her yönetici kaldırabilir; ana yönetici girişi
+/// kilitlenmişse (başkası bilerek kilitlemiş olabilir) yöneticiler de açabilsin diye.
 async fn unban(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -643,13 +639,10 @@ async fn unban(
 ) -> ApiResult<Json<Value>> {
     let s = require_manager(&state, &headers)?;
     let conn = state.db.lock().unwrap();
-    let kind: Option<String> = conn
-        .query_row("SELECT kind FROM bans WHERE id = ?1 AND company_id = ?2", params![id, s.company_id], |r| r.get(0))
+    let found: Option<i64> = conn
+        .query_row("SELECT id FROM bans WHERE id = ?1 AND company_id = ?2", params![id, s.company_id], |r| r.get(0))
         .optional()?;
-    let kind = kind.ok_or(AppError(StatusCode::NOT_FOUND, "Engel bulunamadı."))?;
-    if kind == "owner" && !s.is_owner() {
-        return Err(AppError(StatusCode::FORBIDDEN, "Yönetici girişi engellerini yalnızca ana yönetici kaldırabilir."));
-    }
+    found.ok_or(AppError(StatusCode::NOT_FOUND, "Engel bulunamadı."))?;
     conn.execute("DELETE FROM bans WHERE id = ?1", params![id])?;
     Ok(Json(json!({ "ok": true })))
 }
@@ -894,6 +887,36 @@ fn load_server_key(dir: &PathBuf) -> [u8; 32] {
     k
 }
 
+/// Ad eşleştirme kuralı değiştiğinde var olan şirketlerin anahtarlarını yeniden hesaplar.
+fn migrate_name_keys(conn: &Connection) -> rusqlite::Result<()> {
+    let rows: Vec<(i64, String, String)> = conn
+        .prepare("SELECT id, name, name_key FROM companies")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<Result<_, _>>()?;
+    for (id, name, old) in rows {
+        let new = name_key(&name);
+        if new != old {
+            if let Err(e) = conn.execute("UPDATE companies SET name_key = ?1 WHERE id = ?2", params![new, id]) {
+                eprintln!("uyarı: '{name}' adı yeni kurala taşınamadı (aynı adlı başka şirket var): {e}");
+            }
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod name_tests {
+    use super::name_key;
+    #[test]
+    fn turkish_i_variants_match() {
+        assert_eq!(name_key("SONNET İKİ LTD."), name_key("Sonnet İki Ltd."));
+        assert_eq!(name_key("Sonnet IKI Ltd."), name_key("sonnet ıkı ltd."));
+        assert_eq!(name_key("  deneme   KİŞİ "), "deneme kişi");
+        assert_eq!(name_key("Test A.Ş."), "test a.ş.");
+        assert_eq!(name_key("ÇAĞLAR ÖZÜŞ"), "çağlar özüş");
+    }
+}
+
 #[tokio::main]
 async fn main() {
     let data_dir = PathBuf::from(std::env::var("KALE_DATA").unwrap_or_else(|_| "data".into()));
@@ -903,6 +926,7 @@ async fn main() {
 
     let conn = db::open(data_dir.join("kale.db").to_str().unwrap()).expect("veritabanı açılamadı");
     bans::init(&conn).expect("engel tablosu oluşturulamadı");
+    migrate_name_keys(&conn).expect("şirket adları güncellenemedi");
     let state = AppState {
         db: Arc::new(Mutex::new(conn)),
         server_key: Arc::new(load_server_key(&data_dir)),

@@ -619,7 +619,7 @@ document.addEventListener("click", async (e) => {
       return;
     }
     case "unban": {
-      if (!(await confirmDialog(`${t.dataset.ip} adresinin engeli kaldırılsın mı?`, "Bu cihaz tekrar giriş deneyebilir; ceza seviyesi sıfırlanır.", "Engeli kaldır", false))) return;
+      if (!(await confirmDialog(`${t.dataset.who} hesabının engeli kaldırılsın mı?`, "Bu hesapla tekrar giriş denenebilir; ceza seviyesi sıfırlanır.", "Engeli kaldır", false))) return;
       try { await api(`/bans/${t.dataset.bid}`, { method: "DELETE" }); await refreshSessions(); toast("Engel kaldırıldı"); render(); }
       catch (ex) { toast(ex.message, "err"); }
       return;
@@ -692,17 +692,16 @@ function bansSection() {
   const rows = state.bans.map((b) => {
     const until = b.permanent ? '<span class="tag tag-danger">Kalıcı</span>'
       : `<span class="muted">${esc(new Date(b.banned_until * 1000).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" }))}'e kadar</span>`;
-    const canLift = b.kind === "staff" || isOwner();
     return `<tr>
-      <td><span class="who"><span class="av ban">${icon("lock")}</span><span class="mono">${esc(b.ip)}</span></span></td>
+      <td><span class="who"><span class="av ban">${icon("lock")}</span>${esc(b.who)}</span></td>
       <td>${b.kind === "owner" ? '<span class="tag tag-warn">Yönetici girişi</span>' : '<span class="tag">Personel girişi</span>'}</td>
       <td>${b.level}. engel · ${esc(BAN_STEPS[Math.min(b.level, 6) - 1] || "")}<br>${until}</td>
-      <td>${canLift ? `<div class="row-actions"><button class="btn btn-sm" data-action="unban" data-bid="${b.id}" data-ip="${esc(b.ip)}">${icon("refresh")}Engeli kaldır</button></div>` : '<span class="subtle">Ana yönetici kaldırabilir</span>'}</td>
+      <td><div class="row-actions"><button class="btn btn-sm" data-action="unban" data-bid="${b.id}" data-who="${esc(b.who)}">${icon("refresh")}Engeli kaldır</button></div></td>
     </tr>`;
   }).join("");
-  return `<div class="section-title" style="margin-top:28px">Engellenen cihazlar (${state.bans.length})</div>
-  <div class="alert alert-warn" style="margin-bottom:14px">${icon("alert")}<div>Bir cihaz 4 kez yanlış şifre girince engellenir; her tekrarda süre uzar: 30 dk, 1 saat, 3 saat, 1 gün, 1 hafta, sonra kalıcı. Aynı ofisteki herkes genelde tek internet adresinden çıkar: engeli kaldırırsanız ceza sıfırlanır.</div></div>
-  <div class="card table-card"><table class="people"><thead><tr><th>Cihaz (IP)</th><th>Giriş türü</th><th>Engel</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  return `<div class="section-title" style="margin-top:28px">Engellenen hesaplar (${state.bans.length})</div>
+  <div class="alert alert-warn" style="margin-bottom:14px">${icon("alert")}<div>Bir hesaba 4 kez yanlış şifre girilince hesap engellenir; her tekrarda süre uzar: 30 dk, 1 saat, 3 saat, 1 gün, 1 hafta, sonra kalıcı. Başkası adınızı yazarak sizi kilitlemiş olabilir: kişiyi tanıyorsanız engeli kaldırın, ceza sıfırlanır.</div></div>
+  <div class="card table-card"><table class="people"><thead><tr><th>Hesap</th><th>Giriş türü</th><th>Engel</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 async function refreshAll() {

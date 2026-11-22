@@ -56,7 +56,6 @@ Ortam değişkenleri:
 | `KALE_DATA` | `data` | Veritabanı ve sunucu anahtarının klasörü |
 | `KALE_WEB` | `web` | Statik dosyalar |
 | `KALE_SECURE` | — | `1` ise çerez `Secure` olarak işaretlenir (HTTPS'te açın) |
-| `KALE_TRUST_PROXY` | — | `1` ise hız sınırı için `X-Forwarded-For` kullanılır |
 
 > Web Crypto yalnızca güvenli bağlamda çalışır: `localhost` veya **HTTPS**. Canlıda mutlaka
 > HTTPS arkasında (ör. Caddy / nginx) çalıştırın.
@@ -73,13 +72,14 @@ Yöneticilik yetkisi kişinin adına değil, **o cihazdaki oturumuna** verilir; 
 
 ## Kaba kuvvet koruması
 
-Aynı cihaz (IP) aynı şirkete **4 kez** yanlış şifre girerse engellenir; her tekrarda süre uzar:
+Bir **hesaba** (personelde: şirket + kişinin adı; yönetici girişinde: şirket) **4 kez** yanlış şifre girilirse
+o hesap engellenir; her tekrarda süre uzar:
 **30 dakika → 1 saat → 3 saat → 1 gün → 1 hafta → kalıcı.**
 Son iki denemede kalan hak gösterilir. Başarılı giriş sayacı sıfırlar (ceza seviyesi korunur); 24 saat hatasız geçerse
-sayaç da sıfırlanır. Engeller veritabanında tutulur (sunucu yeniden başlasa da sürer). Personel girişi ve yönetici girişi
-ayrı sayılır. Bir ofisteki herkes genelde tek internet adresinden çıktığı için yöneticiler *Personel ve erişim*
-ekranından engeli kaldırabilir (yönetici girişi engellerini yalnızca ana yönetici). Ters vekil arkasında
-`KALE_TRUST_PROXY=1` ile gerçek IP kullanılır.
+sayaç da sıfırlanır. Engeller veritabanında tutulur (sunucu yeniden başlasa da sürer). Engel cihaza/IP'ye değil
+hesaba konduğu için aynı ofisteki diğer kişiler etkilenmez. Başkası bir hesabı bilerek kilitleyebileceği için her
+yönetici *Personel ve erişim* ekranından engeli kaldırabilir (ana yönetici girişi engeli dahil). Farklı adlarla art
+arda denemelere karşı şirket başına 5 dakikada en fazla 40 hatalı deneme sınırı da vardır.
 
 ## Sayfalar
 

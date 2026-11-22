@@ -1,9 +1,10 @@
 //! Kademeli engelleme.
 //!
-//! Aynı cihaz (IP) aynı şirkete 4 kez yanlış şifre girerse engellenir. Her yeni engel
-//! bir öncekinden uzundur: 30 dk → 1 saat → 3 saat → 1 gün → 1 hafta → kalıcı.
-//! Engeller veritabanında tutulur; sunucu yeniden başlasa da sürer. Yöneticiler
-//! panelden engeli kaldırabilir (aynı ofisteki herkes tek IP'den çıkabildiği için).
+//! Engel cihaza (IP) değil HESABA konur: personelde "şirket + kişinin adı", yönetici
+//! girişinde "şirket". Bir hesaba 4 kez yanlış şifre girilirse hesap engellenir; her yeni
+//! engel bir öncekinden uzundur: 30 dk → 1 saat → 3 saat → 1 gün → 1 hafta → kalıcı.
+//! Engeller veritabanında tutulur; sunucu yeniden başlasa da sürer. Başkası bilerek
+//! bir hesabı kilitleyebileceği için yöneticiler panelden engeli kaldırabilir.
 
 use rusqlite::{params, Connection, OptionalExtension};
 
@@ -21,10 +22,10 @@ pub fn init(conn: &Connection) -> rusqlite::Result<()> {
         r#"
         CREATE TABLE IF NOT EXISTS bans (
             id           INTEGER PRIMARY KEY,
-            key          TEXT NOT NULL UNIQUE,   -- tür:şirket:ip
+            key          TEXT NOT NULL UNIQUE,   -- tür:şirket:kişi
             kind         TEXT NOT NULL,          -- 'staff' | 'owner'
             company_id   INTEGER,                -- var olmayan şirket adlarında boş
-            ip           TEXT NOT NULL,
+            who          TEXT NOT NULL,          -- personelin girdiği ad; yönetici girişinde 'Ana yönetici' 
             fails        INTEGER NOT NULL DEFAULT 0,
             level        INTEGER NOT NULL DEFAULT 0,
             banned_until INTEGER NOT NULL DEFAULT 0,
@@ -42,8 +43,9 @@ pub enum Status {
     Permanent,
 }
 
-pub fn key(kind: &str, company_key: &str, ip: &str) -> String {
-    format!("{kind}:{company_key}:{ip}")
+/// `who_key`: personel için adın küçük harfli, boşlukları sadeleştirilmiş hâli.
+pub fn key(kind: &str, company_key: &str, who_key: &str) -> String {
+    format!("{kind}:{company_key}:{who_key}")
 }
 
 fn decode(banned_until: i64, now: i64) -> Status {
@@ -69,7 +71,7 @@ pub fn fail(
     key: &str,
     kind: &str,
     company_id: Option<i64>,
-    ip: &str,
+    who: &str,
     now: i64,
 ) -> rusqlite::Result<(Status, i64)> {
     let row: Option<(i64, i64, i64)> = conn
@@ -94,11 +96,11 @@ pub fn fail(
         fails = 0;
     }
     conn.execute(
-        "INSERT INTO bans (key, kind, company_id, ip, fails, level, banned_until, last_fail)
+        "INSERT INTO bans (key, kind, company_id, who, fails, level, banned_until, last_fail)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
          ON CONFLICT(key) DO UPDATE SET fails = ?5, level = ?6, banned_until = ?7, last_fail = ?8,
                                         company_id = COALESCE(?3, company_id)",
-        params![key, kind, company_id, ip, fails, level, banned_until, now],
+        params![key, kind, company_id, who, fails, level, banned_until, now],
     )?;
     Ok((decode(banned_until, now), FAILS_PER_STEP - fails))
 }
@@ -123,11 +125,11 @@ pub fn duration_tr(secs: i64) -> String {
 
 pub fn message(st: Status, now: i64) -> String {
     match st {
-        Status::Permanent => "Çok fazla hatalı deneme. Bu cihaz kalıcı olarak engellendi. \
+        Status::Permanent => "Çok fazla hatalı deneme. Bu hesap kalıcı olarak engellendi. \
              Şirket yöneticinizden engeli kaldırmasını isteyin."
             .to_string(),
         Status::Until(u) => format!(
-            "Çok fazla hatalı deneme. Bu cihazdan girişler {} süreyle engellendi.",
+            "Çok fazla hatalı deneme. Bu hesap {} süreyle engellendi.",
             duration_tr(u - now)
         ),
         Status::Free => String::new(),
@@ -147,23 +149,23 @@ mod tests {
     #[test]
     fn escalates_30m_1h_3h_1d_1w_then_permanent() {
         let c = db();
-        let k = key("staff", "acme", "1.2.3.4");
+        let k = key("staff", "acme", "ayşe yılmaz");
         let mut now = 1_000_000;
         let expected = [1800, 3600, 3 * 3600, 86400, 7 * 86400];
         for (i, secs) in expected.iter().enumerate() {
             for attempt in 1..FAILS_PER_STEP {
-                let (st, left) = fail(&c, &k, "staff", Some(1), "1.2.3.4", now).unwrap();
+                let (st, left) = fail(&c, &k, "staff", Some(1), "Ayşe Yılmaz", now).unwrap();
                 assert_eq!(st, Status::Free, "basamak {i}, deneme {attempt}");
                 assert_eq!(left, FAILS_PER_STEP - attempt);
             }
-            let (st, _) = fail(&c, &k, "staff", Some(1), "1.2.3.4", now).unwrap();
+            let (st, _) = fail(&c, &k, "staff", Some(1), "Ayşe Yılmaz", now).unwrap();
             assert_eq!(st, Status::Until(now + secs), "basamak {i}");
             assert_eq!(status(&c, &k, now + secs - 1).unwrap(), Status::Until(now + secs));
             now += secs; // engel biter
             assert_eq!(status(&c, &k, now).unwrap(), Status::Free);
         }
         for _ in 0..FAILS_PER_STEP {
-            fail(&c, &k, "staff", Some(1), "1.2.3.4", now).unwrap();
+            fail(&c, &k, "staff", Some(1), "Ayşe Yılmaz", now).unwrap();
         }
         assert_eq!(status(&c, &k, now + 10 * 365 * 86400).unwrap(), Status::Permanent);
     }
@@ -171,25 +173,25 @@ mod tests {
     #[test]
     fn success_resets_counter_but_keeps_level() {
         let c = db();
-        let k = key("staff", "acme", "ip");
+        let k = key("staff", "acme", "can");
         for _ in 0..3 {
-            fail(&c, &k, "staff", None, "ip", 100).unwrap();
+            fail(&c, &k, "staff", None, "Can", 100).unwrap();
         }
         success(&c, &k).unwrap();
-        let (_, left) = fail(&c, &k, "staff", None, "ip", 101).unwrap();
+        let (_, left) = fail(&c, &k, "staff", None, "Can", 101).unwrap();
         assert_eq!(left, FAILS_PER_STEP - 1, "başarılı girişten sonra sayaç baştan başlamalı");
     }
 
     #[test]
-    fn different_ips_and_companies_are_separate() {
+    fn accounts_are_separate() {
         let c = db();
         for _ in 0..FAILS_PER_STEP {
-            fail(&c, &key("staff", "a", "ip1"), "staff", None, "ip1", 10).unwrap();
+            fail(&c, &key("staff", "a", "ayşe"), "staff", None, "Ayşe", 10).unwrap();
         }
-        assert!(matches!(status(&c, &key("staff", "a", "ip1"), 11).unwrap(), Status::Until(_)));
-        assert_eq!(status(&c, &key("staff", "a", "ip2"), 11).unwrap(), Status::Free);
-        assert_eq!(status(&c, &key("staff", "b", "ip1"), 11).unwrap(), Status::Free);
-        assert_eq!(status(&c, &key("owner", "a", "ip1"), 11).unwrap(), Status::Free);
+        assert!(matches!(status(&c, &key("staff", "a", "ayşe"), 11).unwrap(), Status::Until(_)));
+        assert_eq!(status(&c, &key("staff", "a", "mehmet"), 11).unwrap(), Status::Free, "başka kişi etkilenmez");
+        assert_eq!(status(&c, &key("staff", "b", "ayşe"), 11).unwrap(), Status::Free, "başka şirket etkilenmez");
+        assert_eq!(status(&c, &key("owner", "a", "-"), 11).unwrap(), Status::Free, "yönetici girişi ayrı");
     }
 
     #[test]
