@@ -305,3 +305,5 @@ body { min-height: 100dvh; }
   .row-actions .btn { flex: 1 1 auto; }
   .table-card { padding: 4px 0; }
 }
+.people .who .av.ban { background: var(--danger-soft); color: var(--danger); }
+.people .who .av.ban svg { width: 15px; height: 15px; }

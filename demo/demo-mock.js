@@ -59,9 +59,26 @@
   const byName = (n) => mem.companies.find((c) => c.name_key === nameKey(n));
 
   // Kaba kuvvet sınırı (sunucudakiyle aynı mantık)
-  const fails = {};
-  const blocked = (k) => (fails[k] && now() - fails[k][0] < 300 ? fails[k][1] : 0) >= 6;
-  const fail = (k) => { if (!fails[k] || now() - fails[k][0] >= 300) fails[k] = [now(), 0]; fails[k][1]++; };
+  // Kademeli engel (sunucudaki bans.rs ile aynı kurallar): 4 hatalı deneme → 30 dk, 1 sa, 3 sa, 1 gün, 1 hafta, kalıcı
+  const STEPS = [1800, 3600, 3 * 3600, 86400, 7 * 86400], PER_STEP = 4, IP = "bu tarayıcı";
+  const durTr = (x) => x >= 86400 ? `${Math.ceil(x / 86400)} gün` : x >= 3600 ? `${Math.ceil(x / 3600)} saat` : `${Math.max(1, Math.ceil(x / 60))} dakika`;
+  const banOf = (k) => (mem.bans = mem.bans || []).find((b) => b.key === k);
+  function banResp(b) {
+    if (!b) return null;
+    if (b.banned_until === -1) return err(429, "Çok fazla hatalı deneme. Bu cihaz kalıcı olarak engellendi. Şirket yöneticinizden engeli kaldırmasını isteyin.");
+    if (b.banned_until > now()) return err(429, `Çok fazla hatalı deneme. Bu cihazdan girişler ${durTr(b.banned_until - now())} süreyle engellendi.`);
+    return null;
+  }
+  function badAttempt(k, kind, co, msg) {
+    let b = banOf(k);
+    if (!b) { b = { id: mem.seq++, key: k, kind, company_id: co ? co.id : null, ip: IP, fails: 0, level: 0, banned_until: 0, last_fail: 0 }; mem.bans.push(b); }
+    if (now() - b.last_fail > 86400) b.fails = 0;
+    b.fails++; b.last_fail = now(); if (co) b.company_id = co.id;
+    if (b.fails >= PER_STEP) { b.level++; b.banned_until = b.level > STEPS.length ? -1 : now() + STEPS[b.level - 1]; b.fails = 0; return banResp(b); }
+    const left = PER_STEP - b.fails;
+    return err(401, msg + (left <= 2 ? ` ${left} deneme hakkınız kaldı; sonra bu cihaz geçici olarak engellenir.` : ""));
+  }
+  const goodAttempt = (k) => { const b = banOf(k); if (b) b.fails = 0; };
 
   async function route(method, path, q, body) {
     if (method === "POST" && path === "/companies") {
@@ -80,10 +97,11 @@
       return ok({ kdf_salt: co ? co.kdf_salt : b64(new Uint8Array(16).fill(7)) });
     }
     if (method === "POST" && path === "/login/owner") {
-      const k = "o:" + nameKey(body.name);
-      if (blocked(k)) return err(429, "Çok fazla deneme. Birkaç dakika sonra tekrar deneyin.");
+      const k = "owner:" + nameKey(body.name);
+      const blocked = banResp(banOf(k)); if (blocked) return blocked;
       const co = byName(body.name);
-      if (!co || co.auth_key !== body.auth_key) { fail(k); return err(401, "Şirket adı veya yönetici parolası hatalı."); }
+      if (!co || co.auth_key !== body.auth_key) return badAttempt(k, "owner", co, "Şirket adı veya yönetici parolası hatalı.");
+      goodAttempt(k);
       newSession(co, "owner", "Yönetim");
       return ok({ ok: true, company: co.name, wrapped_dk: co.wrapped_dk, wrap_iv: co.wrap_iv });
     }
@@ -92,10 +110,11 @@
       if (display.length < 2) return err(400, "Lütfen adınızı ve soyadınızı girin.");
       const code = String(body.code || "").replace(/\s/g, "");
       if (!/^\d{6}$/.test(code)) return err(400, "Şirket şifresi 6 haneli olmalıdır.");
-      const k = "s:" + nameKey(body.name);
-      if (blocked(k)) return err(429, "Çok fazla hatalı deneme. Birkaç dakika sonra tekrar deneyin.");
+      const k = "staff:" + nameKey(body.name);
+      const blocked = banResp(banOf(k)); if (blocked) return blocked;
       const co = byName(body.name);
-      if (!co || !(await verify(co, Number(code)))) { fail(k); return err(401, "Şirket adı veya şirket şifresi hatalı."); }
+      if (!co || !(await verify(co, Number(code)))) return badAttempt(k, "staff", co, "Şirket adı veya şirket şifresi hatalı.");
+      goodAttempt(k);
       newSession(co, "staff", display);
       return ok({ ok: true, company: co.name });
     }
@@ -136,6 +155,19 @@
       return ok({ sessions: mem.sessions.filter((x) => x.company_id === co.id && x.role !== "owner" && x.expires_at > now())
         .sort((a, b) => (b.role === "admin") - (a.role === "admin") || b.last_seen - a.last_seen)
         .map((x) => ({ id: pid(x), display_name: x.display_name, role: x.role, created_at: x.created_at, last_seen: x.last_seen, me: x === s })) });
+    }
+    if (method === "GET" && path === "/bans") {
+      if (!manager) return needManager();
+      return ok({ bans: (mem.bans || []).filter((b) => b.company_id === co.id && (b.banned_until === -1 || b.banned_until > now()))
+        .map((b) => ({ id: b.id, kind: b.kind, ip: b.ip, level: b.level, permanent: b.banned_until === -1, banned_until: b.banned_until, last_fail: b.last_fail })) });
+    }
+    const bm = path.match(/^\/bans\/(\d+)$/);
+    if (method === "DELETE" && bm) {
+      if (!manager) return needManager();
+      const b = (mem.bans || []).find((x) => x.id === Number(bm[1]) && x.company_id === co.id);
+      if (!b) return err(404, "Engel bulunamadı.");
+      if (b.kind === "owner" && !owner) return err(403, "Yönetici girişi engellerini yalnızca ana yönetici kaldırabilir.");
+      mem.bans = mem.bans.filter((x) => x !== b); return ok({ ok: true });
     }
     let sm = path.match(/^\/sessions\/([A-Za-z0-9]{16})(\/promote|\/demote)?$/);
     if (sm) {

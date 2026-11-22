@@ -1,0 +1,204 @@
+//! Kademeli engelleme.
+//!
+//! Aynı cihaz (IP) aynı şirkete 4 kez yanlış şifre girerse engellenir. Her yeni engel
+//! bir öncekinden uzundur: 30 dk → 1 saat → 3 saat → 1 gün → 1 hafta → kalıcı.
+//! Engeller veritabanında tutulur; sunucu yeniden başlasa da sürer. Yöneticiler
+//! panelden engeli kaldırabilir (aynı ofisteki herkes tek IP'den çıkabildiği için).
+
+use rusqlite::{params, Connection, OptionalExtension};
+
+/// Bir engel basamağını tetikleyen hatalı deneme sayısı.
+pub const FAILS_PER_STEP: i64 = 4;
+/// Basamak süreleri (saniye). Bunlar bitince bir sonraki engel kalıcıdır.
+pub const STEPS: [i64; 5] = [30 * 60, 3600, 3 * 3600, 24 * 3600, 7 * 24 * 3600];
+/// `banned_until` için kalıcı engel işareti.
+pub const PERMANENT: i64 = -1;
+/// Son hatalı denemeden bu kadar süre sonra sayaç sıfırlanır (seviye korunur).
+const FAILS_RESET_AFTER: i64 = 24 * 3600;
+
+pub fn init(conn: &Connection) -> rusqlite::Result<()> {
+    conn.execute_batch(
+        r#"
+        CREATE TABLE IF NOT EXISTS bans (
+            id           INTEGER PRIMARY KEY,
+            key          TEXT NOT NULL UNIQUE,   -- tür:şirket:ip
+            kind         TEXT NOT NULL,          -- 'staff' | 'owner'
+            company_id   INTEGER,                -- var olmayan şirket adlarında boş
+            ip           TEXT NOT NULL,
+            fails        INTEGER NOT NULL DEFAULT 0,
+            level        INTEGER NOT NULL DEFAULT 0,
+            banned_until INTEGER NOT NULL DEFAULT 0,
+            last_fail    INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE INDEX IF NOT EXISTS bans_by_company ON bans(company_id);
+        "#,
+    )
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Status {
+    Free,
+    Until(i64),
+    Permanent,
+}
+
+pub fn key(kind: &str, company_key: &str, ip: &str) -> String {
+    format!("{kind}:{company_key}:{ip}")
+}
+
+fn decode(banned_until: i64, now: i64) -> Status {
+    if banned_until == PERMANENT {
+        Status::Permanent
+    } else if banned_until > now {
+        Status::Until(banned_until)
+    } else {
+        Status::Free
+    }
+}
+
+pub fn status(conn: &Connection, key: &str, now: i64) -> rusqlite::Result<Status> {
+    let until: Option<i64> = conn
+        .query_row("SELECT banned_until FROM bans WHERE key = ?1", params![key], |r| r.get(0))
+        .optional()?;
+    Ok(until.map(|u| decode(u, now)).unwrap_or(Status::Free))
+}
+
+/// Hatalı denemeyi kaydeder. Dönen değer: yeni durum ve (engel yoksa) kalan deneme hakkı.
+pub fn fail(
+    conn: &Connection,
+    key: &str,
+    kind: &str,
+    company_id: Option<i64>,
+    ip: &str,
+    now: i64,
+) -> rusqlite::Result<(Status, i64)> {
+    let row: Option<(i64, i64, i64)> = conn
+        .query_row(
+            "SELECT fails, level, last_fail FROM bans WHERE key = ?1",
+            params![key],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .optional()?;
+    let (mut fails, mut level, last_fail) = row.unwrap_or((0, 0, 0));
+    if now - last_fail > FAILS_RESET_AFTER {
+        fails = 0;
+    }
+    fails += 1;
+    let mut banned_until = 0;
+    if fails >= FAILS_PER_STEP {
+        level += 1;
+        banned_until = match STEPS.get((level - 1) as usize) {
+            Some(secs) => now + secs,
+            None => PERMANENT,
+        };
+        fails = 0;
+    }
+    conn.execute(
+        "INSERT INTO bans (key, kind, company_id, ip, fails, level, banned_until, last_fail)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+         ON CONFLICT(key) DO UPDATE SET fails = ?5, level = ?6, banned_until = ?7, last_fail = ?8,
+                                        company_id = COALESCE(?3, company_id)",
+        params![key, kind, company_id, ip, fails, level, banned_until, now],
+    )?;
+    Ok((decode(banned_until, now), FAILS_PER_STEP - fails))
+}
+
+/// Başarılı girişte hatalı deneme sayacı sıfırlanır; ceza seviyesi korunur.
+pub fn success(conn: &Connection, key: &str) -> rusqlite::Result<()> {
+    conn.execute("UPDATE bans SET fails = 0 WHERE key = ?1", params![key])?;
+    Ok(())
+}
+
+/// Kalan süreyi Türkçe yazar: "25 dakika", "3 saat", "6 gün".
+pub fn duration_tr(secs: i64) -> String {
+    let secs = secs.max(1);
+    if secs >= 24 * 3600 {
+        format!("{} gün", (secs + 24 * 3600 - 1) / (24 * 3600))
+    } else if secs >= 3600 {
+        format!("{} saat", (secs + 3599) / 3600)
+    } else {
+        format!("{} dakika", ((secs + 59) / 60).max(1))
+    }
+}
+
+pub fn message(st: Status, now: i64) -> String {
+    match st {
+        Status::Permanent => "Çok fazla hatalı deneme. Bu cihaz kalıcı olarak engellendi. \
+             Şirket yöneticinizden engeli kaldırmasını isteyin."
+            .to_string(),
+        Status::Until(u) => format!(
+            "Çok fazla hatalı deneme. Bu cihazdan girişler {} süreyle engellendi.",
+            duration_tr(u - now)
+        ),
+        Status::Free => String::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn db() -> Connection {
+        let c = Connection::open_in_memory().unwrap();
+        init(&c).unwrap();
+        c
+    }
+
+    #[test]
+    fn escalates_30m_1h_3h_1d_1w_then_permanent() {
+        let c = db();
+        let k = key("staff", "acme", "1.2.3.4");
+        let mut now = 1_000_000;
+        let expected = [1800, 3600, 3 * 3600, 86400, 7 * 86400];
+        for (i, secs) in expected.iter().enumerate() {
+            for attempt in 1..FAILS_PER_STEP {
+                let (st, left) = fail(&c, &k, "staff", Some(1), "1.2.3.4", now).unwrap();
+                assert_eq!(st, Status::Free, "basamak {i}, deneme {attempt}");
+                assert_eq!(left, FAILS_PER_STEP - attempt);
+            }
+            let (st, _) = fail(&c, &k, "staff", Some(1), "1.2.3.4", now).unwrap();
+            assert_eq!(st, Status::Until(now + secs), "basamak {i}");
+            assert_eq!(status(&c, &k, now + secs - 1).unwrap(), Status::Until(now + secs));
+            now += secs; // engel biter
+            assert_eq!(status(&c, &k, now).unwrap(), Status::Free);
+        }
+        for _ in 0..FAILS_PER_STEP {
+            fail(&c, &k, "staff", Some(1), "1.2.3.4", now).unwrap();
+        }
+        assert_eq!(status(&c, &k, now + 10 * 365 * 86400).unwrap(), Status::Permanent);
+    }
+
+    #[test]
+    fn success_resets_counter_but_keeps_level() {
+        let c = db();
+        let k = key("staff", "acme", "ip");
+        for _ in 0..3 {
+            fail(&c, &k, "staff", None, "ip", 100).unwrap();
+        }
+        success(&c, &k).unwrap();
+        let (_, left) = fail(&c, &k, "staff", None, "ip", 101).unwrap();
+        assert_eq!(left, FAILS_PER_STEP - 1, "başarılı girişten sonra sayaç baştan başlamalı");
+    }
+
+    #[test]
+    fn different_ips_and_companies_are_separate() {
+        let c = db();
+        for _ in 0..FAILS_PER_STEP {
+            fail(&c, &key("staff", "a", "ip1"), "staff", None, "ip1", 10).unwrap();
+        }
+        assert!(matches!(status(&c, &key("staff", "a", "ip1"), 11).unwrap(), Status::Until(_)));
+        assert_eq!(status(&c, &key("staff", "a", "ip2"), 11).unwrap(), Status::Free);
+        assert_eq!(status(&c, &key("staff", "b", "ip1"), 11).unwrap(), Status::Free);
+        assert_eq!(status(&c, &key("owner", "a", "ip1"), 11).unwrap(), Status::Free);
+    }
+
+    #[test]
+    fn turkish_durations() {
+        assert_eq!(duration_tr(1800), "30 dakika");
+        assert_eq!(duration_tr(3600), "1 saat");
+        assert_eq!(duration_tr(3 * 3600), "3 saat");
+        assert_eq!(duration_tr(86400), "1 gün");
+        assert_eq!(duration_tr(7 * 86400), "7 gün");
+        assert_eq!(duration_tr(20), "1 dakika");
+    }
+}

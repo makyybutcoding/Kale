@@ -4,6 +4,7 @@
 //! kayıtlar tarayıcıda AES-256-GCM ile şifrelenir, buraya yalnızca şifreli hâli
 //! gelir. Şifre çözme anahtarı sunucuya asla gönderilmez.
 
+mod bans;
 mod db;
 mod otp;
 
@@ -75,29 +76,27 @@ fn bad(msg: &'static str) -> AppError {
 }
 
 // ---------------------------------------------------------------------------
-// Kaba kuvvet koruması: başarısız denemeleri (IP+şirket) ve şirket bazında sınırla
+// Kaba kuvvet koruması
+//  - Cihaz (IP) + şirket bazında kademeli engel: bans.rs (kalıcı, veritabanında)
+//  - Şirket genelinde kısa süreli tavan: çok sayıda farklı IP'den gelen denemelere karşı
 // ---------------------------------------------------------------------------
 
 #[derive(Default)]
 struct Limiter {
-    hits: HashMap<String, (u64, u32)>, // anahtar -> (pencere başlangıcı, sayaç)
+    hits: HashMap<String, (u64, u32)>, // şirket -> (pencere başlangıcı, sayaç)
 }
 
 const LIMIT_WINDOW: u64 = 300;
-const LIMIT_PER_IP: u32 = 6;
 const LIMIT_PER_COMPANY: u32 = 60;
 
 impl Limiter {
-    fn count(&mut self, key: &str) -> u32 {
+    fn blocked(&mut self, company: &str) -> bool {
         let now = otp::now();
-        match self.hits.get(key) {
-            Some(&(start, n)) if now - start < LIMIT_WINDOW => n,
-            _ => 0,
-        }
+        matches!(self.hits.get(company), Some(&(start, n)) if now - start < LIMIT_WINDOW && n >= LIMIT_PER_COMPANY)
     }
-    fn fail(&mut self, key: &str) {
+    fn record_failure(&mut self, company: &str) {
         let now = otp::now();
-        let e = self.hits.entry(key.to_string()).or_insert((now, 0));
+        let e = self.hits.entry(company.to_string()).or_insert((now, 0));
         if now - e.0 >= LIMIT_WINDOW {
             *e = (now, 0);
         }
@@ -106,14 +105,57 @@ impl Limiter {
             self.hits.retain(|_, (s, _)| now - *s < LIMIT_WINDOW);
         }
     }
-    fn blocked(&mut self, ip: &str, company: &str) -> bool {
-        self.count(&format!("ip:{ip}:{company}")) >= LIMIT_PER_IP
-            || self.count(&format!("co:{company}")) >= LIMIT_PER_COMPANY
+}
+
+fn json_error(status: StatusCode, msg: String, extra: Value) -> Response {
+    let mut body = json!({ "error": msg });
+    if let (Some(b), Some(e)) = (body.as_object_mut(), extra.as_object()) {
+        for (k, v) in e {
+            b.insert(k.clone(), v.clone());
+        }
     }
-    fn record_failure(&mut self, ip: &str, company: &str) {
-        self.fail(&format!("ip:{ip}:{company}"));
-        self.fail(&format!("co:{company}"));
+    (status, Json(body)).into_response()
+}
+
+/// Engelliyse 429 yanıtı döner.
+fn ban_response(st: bans::Status, now: i64) -> Option<Response> {
+    match st {
+        bans::Status::Free => None,
+        bans::Status::Until(u) => Some(json_error(
+            StatusCode::TOO_MANY_REQUESTS,
+            bans::message(st, now),
+            json!({ "banned_until": u, "permanent": false }),
+        )),
+        bans::Status::Permanent => Some(json_error(
+            StatusCode::TOO_MANY_REQUESTS,
+            bans::message(st, now),
+            json!({ "permanent": true }),
+        )),
     }
+}
+
+/// Hatalı denemeyi işler: ya kalan hakkı söyleyen 401 ya da yeni engeli bildiren 429.
+fn record_bad_attempt(
+    state: &AppState,
+    bkey: &str,
+    kind: &str,
+    company_key: &str,
+    company_id: Option<i64>,
+    ip: &str,
+    base_msg: &str,
+) -> ApiResult<Response> {
+    state.limiter.lock().unwrap().record_failure(company_key);
+    let now = otp::now() as i64;
+    let (st, left) = bans::fail(&state.db.lock().unwrap(), bkey, kind, company_id, ip, now)?;
+    if let Some(r) = ban_response(st, now) {
+        return Ok(r);
+    }
+    let hint = if left <= 2 {
+        format!(" {left} deneme hakkınız kaldı; sonra bu cihaz geçici olarak engellenir.")
+    } else {
+        String::new()
+    };
+    Ok(json_error(StatusCode::UNAUTHORIZED, format!("{base_msg}{hint}"), json!({ "attempts_left": left })))
 }
 
 // ---------------------------------------------------------------------------
@@ -395,9 +437,14 @@ async fn login_owner(
 ) -> ApiResult<Response> {
     let key = name_key(&req.name);
     let ip = client_ip(&headers, &addr);
-    let fail = AppError(StatusCode::UNAUTHORIZED, "Şirket adı veya yönetici parolası hatalı.");
-    if state.limiter.lock().unwrap().blocked(&ip, &format!("owner:{key}")) {
-        return Err(AppError(StatusCode::TOO_MANY_REQUESTS, "Çok fazla deneme. Birkaç dakika sonra tekrar deneyin."));
+    const FAIL: &str = "Şirket adı veya yönetici parolası hatalı.";
+    let bkey = bans::key("owner", &key, &ip);
+    let now = otp::now() as i64;
+    if let Some(r) = ban_response(bans::status(&state.db.lock().unwrap(), &bkey, now)?, now) {
+        return Ok(r);
+    }
+    if state.limiter.lock().unwrap().blocked(&format!("owner:{key}")) {
+        return Err(AppError(StatusCode::TOO_MANY_REQUESTS, "Bu şirkete çok sayıda deneme yapıldı. Birkaç dakika sonra tekrar deneyin."));
     }
     let row = {
         let conn = state.db.lock().unwrap();
@@ -409,13 +456,12 @@ async fn login_owner(
         .optional()?
     };
     let Some((id, name, auth_hash, wrapped_dk, wrap_iv)) = row else {
-        state.limiter.lock().unwrap().record_failure(&ip, &format!("owner:{key}"));
-        return Err(fail);
+        return record_bad_attempt(&state, &bkey, "owner", &format!("owner:{key}"), None, &ip, FAIL);
     };
     if !argon_verify(req.auth_key, auth_hash).await {
-        state.limiter.lock().unwrap().record_failure(&ip, &format!("owner:{key}"));
-        return Err(fail);
+        return record_bad_attempt(&state, &bkey, "owner", &format!("owner:{key}"), Some(id), &ip, FAIL);
     }
+    bans::success(&state.db.lock().unwrap(), &bkey)?;
     let (token, ttl) = create_session(&state, id, "owner", "Yönetim")?;
     Ok((
         [(header::SET_COOKIE, session_cookie(&state, &token, ttl))],
@@ -449,8 +495,13 @@ async fn login_staff(
     }
     let code: u32 = code_str.parse().map_err(|_| bad("Şirket şifresi 6 haneli olmalıdır."))?;
 
-    if state.limiter.lock().unwrap().blocked(&ip, &key) {
-        return Err(AppError(StatusCode::TOO_MANY_REQUESTS, "Çok fazla hatalı deneme. Birkaç dakika sonra tekrar deneyin."));
+    let bkey = bans::key("staff", &key, &ip);
+    let now = otp::now() as i64;
+    if let Some(r) = ban_response(bans::status(&state.db.lock().unwrap(), &bkey, now)?, now) {
+        return Ok(r);
+    }
+    if state.limiter.lock().unwrap().blocked(&key) {
+        return Err(AppError(StatusCode::TOO_MANY_REQUESTS, "Bu şirkete çok sayıda deneme yapıldı. Birkaç dakika sonra tekrar deneyin."));
     }
     let row = {
         let conn = state.db.lock().unwrap();
@@ -466,10 +517,11 @@ async fn login_staff(
         None => false,
     };
     if !ok {
-        state.limiter.lock().unwrap().record_failure(&ip, &key);
-        return Err(AppError(StatusCode::UNAUTHORIZED, "Şirket adı veya şirket şifresi hatalı."));
+        let company_id = row.as_ref().map(|r| r.0);
+        return record_bad_attempt(&state, &bkey, "staff", &key, company_id, &ip, "Şirket adı veya şirket şifresi hatalı.");
     }
     let (id, name, _, _) = row.unwrap();
+    bans::success(&state.db.lock().unwrap(), &bkey)?;
     let (token, ttl) = create_session(&state, id, "staff", &display)?;
     Ok((
         [(header::SET_COOKIE, session_cookie(&state, &token, ttl))],
@@ -553,6 +605,52 @@ async fn update_settings(
             params![random_bytes::<32>().to_vec(), s.company_id],
         )?;
     }
+    Ok(Json(json!({ "ok": true })))
+}
+
+/// Şirketin engellenen cihazları (yöneticiler görür).
+async fn list_bans(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<Value>> {
+    let s = require_manager(&state, &headers)?;
+    let now = otp::now() as i64;
+    let conn = state.db.lock().unwrap();
+    let mut stmt = conn.prepare(
+        "SELECT id, kind, ip, level, banned_until, last_fail FROM bans
+         WHERE company_id = ?1 AND (banned_until = -1 OR banned_until > ?2)
+         ORDER BY last_fail DESC",
+    )?;
+    let rows = stmt
+        .query_map(params![s.company_id, now], |r| {
+            let until: i64 = r.get(4)?;
+            Ok(json!({
+                "id": r.get::<_, i64>(0)?,
+                "kind": r.get::<_, String>(1)?,
+                "ip": r.get::<_, String>(2)?,
+                "level": r.get::<_, i64>(3)?,
+                "permanent": until == bans::PERMANENT,
+                "banned_until": until,
+                "last_fail": r.get::<_, i64>(5)?,
+            }))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(Json(json!({ "bans": rows })))
+}
+
+/// Engeli kaldırır ve ceza seviyesini sıfırlar. Yönetici girişi engellerini yalnızca ana yönetici kaldırabilir.
+async fn unban(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> ApiResult<Json<Value>> {
+    let s = require_manager(&state, &headers)?;
+    let conn = state.db.lock().unwrap();
+    let kind: Option<String> = conn
+        .query_row("SELECT kind FROM bans WHERE id = ?1 AND company_id = ?2", params![id, s.company_id], |r| r.get(0))
+        .optional()?;
+    let kind = kind.ok_or(AppError(StatusCode::NOT_FOUND, "Engel bulunamadı."))?;
+    if kind == "owner" && !s.is_owner() {
+        return Err(AppError(StatusCode::FORBIDDEN, "Yönetici girişi engellerini yalnızca ana yönetici kaldırabilir."));
+    }
+    conn.execute("DELETE FROM bans WHERE id = ?1", params![id])?;
     Ok(Json(json!({ "ok": true })))
 }
 
@@ -804,6 +902,7 @@ async fn main() {
     let port: u16 = std::env::var("PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(8080);
 
     let conn = db::open(data_dir.join("kale.db").to_str().unwrap()).expect("veritabanı açılamadı");
+    bans::init(&conn).expect("engel tablosu oluşturulamadı");
     let state = AppState {
         db: Arc::new(Mutex::new(conn)),
         server_key: Arc::new(load_server_key(&data_dir)),
@@ -823,6 +922,8 @@ async fn main() {
         .route("/sessions", get(list_sessions))
         .route("/sessions/revoke", post(revoke_sessions))
         .route("/sessions/{id}", delete(kick_session))
+        .route("/bans", get(list_bans))
+        .route("/bans/{id}", delete(unban))
         .route("/sessions/{id}/promote", post(promote_session))
         .route("/sessions/{id}/demote", post(demote_session))
         .route("/items", get(list_items).post(create_item))
