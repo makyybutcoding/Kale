@@ -30,10 +30,10 @@
       <button class="nav-item" data-view="toplanti" data-icon="calendar">Toplantılar</button>
       <button class="nav-item" data-view="veri" data-icon="database">Şirket verileri</button>
     </nav>
-    <nav class="nav-group owner-only" aria-label="Yönetim menüsü" hidden>
+    <nav class="nav-group manager-only" aria-label="Yönetim menüsü" hidden>
       <div class="nav-label">Yönetim</div>
       <button class="nav-item" data-view="erisim" data-icon="users">Personel ve erişim</button>
-      <button class="nav-item" data-view="ayarlar" data-icon="settings">Ayarlar</button>
+      <button class="nav-item owner-only" data-view="ayarlar" data-icon="settings" hidden>Ayarlar</button>
     </nav>
 
     <div class="side-foot">
@@ -51,7 +51,7 @@
       <button class="icon-btn menu-btn" id="menu-btn" aria-label="Menüyü aç" data-icon="menu"></button>
       <h1 id="view-title">Genel bakış</h1>
       <button class="icon-btn" data-theme-toggle type="button"></button>
-      <button class="btn btn-primary btn-sm owner-only" id="new-btn" hidden><span data-icon="plus"></span><span class="lbl">Yeni oluştur</span></button>
+      <button class="btn btn-primary btn-sm manager-only" id="new-btn" hidden><span data-icon="plus"></span><span class="lbl">Yeni oluştur</span></button>
     </header>
     <div class="content" id="content">
       <div class="grid"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>

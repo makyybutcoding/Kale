@@ -35,6 +35,8 @@ use tower_http::{services::ServeDir, set_header::SetResponseHeaderLayer};
 const COOKIE: &str = "kale_sid";
 const STAFF_SESSION_SECS: u64 = 12 * 3600;
 const OWNER_SESSION_SECS: u64 = 7 * 24 * 3600;
+/// Yöneticilerin oturumu kullandıkça uzar: 90 gün hiç girmezse kapanır.
+const ADMIN_SESSION_SECS: u64 = 90 * 24 * 3600;
 const TRIAL_SECS: u64 = 14 * 24 * 3600;
 const MAX_CT_LEN: usize = 512 * 1024;
 const KINDS: [&str; 3] = ["duyuru", "toplanti", "veri"];
@@ -175,14 +177,20 @@ fn read_cookie(headers: &HeaderMap) -> Option<String> {
 }
 
 struct Session {
+    hash: String,
     company_id: i64,
     role: String,
     display_name: String,
 }
 
 impl Session {
+    /// Ana yönetici: şirketi açan, parolayla giren kişi.
     fn is_owner(&self) -> bool {
         self.role == "owner"
+    }
+    /// Ana yönetici veya onun yetkilendirdiği yönetici.
+    fn is_manager(&self) -> bool {
+        self.role == "owner" || self.role == "admin"
     }
 }
 
@@ -200,14 +208,30 @@ fn require_session(state: &AppState, headers: &HeaderMap) -> ApiResult<Session> 
         )
         .optional()?;
     let (company_id, role, display_name) = row.ok_or(unauth)?;
-    conn.execute("UPDATE sessions SET last_seen = ?1 WHERE token_hash = ?2", params![now, hash])?;
-    Ok(Session { company_id, role, display_name })
+    if role == "admin" {
+        // Yönetici oturumu kullanıldıkça uzar; kod yenilense de kapanmaz.
+        conn.execute(
+            "UPDATE sessions SET last_seen = ?1, expires_at = ?2 WHERE token_hash = ?3",
+            params![now, now + ADMIN_SESSION_SECS as i64, hash],
+        )?;
+    } else {
+        conn.execute("UPDATE sessions SET last_seen = ?1 WHERE token_hash = ?2", params![now, hash])?;
+    }
+    Ok(Session { hash, company_id, role, display_name })
 }
 
 fn require_owner(state: &AppState, headers: &HeaderMap) -> ApiResult<Session> {
     let s = require_session(state, headers)?;
     if !s.is_owner() {
-        return Err(AppError(StatusCode::FORBIDDEN, "Bu işlem yalnızca yöneticiye açıktır."));
+        return Err(AppError(StatusCode::FORBIDDEN, "Bu işlem yalnızca ana yöneticiye açıktır."));
+    }
+    Ok(s)
+}
+
+fn require_manager(state: &AppState, headers: &HeaderMap) -> ApiResult<Session> {
+    let s = require_session(state, headers)?;
+    if !s.is_manager() {
+        return Err(AppError(StatusCode::FORBIDDEN, "Bu işlem yalnızca yöneticilere açıktır."));
     }
     Ok(s)
 }
@@ -488,7 +512,7 @@ async fn me(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json
 // ---------------------------------------------------------------------------
 
 async fn current_code(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<Value>> {
-    let s = require_owner(&state, &headers)?;
+    let s = require_manager(&state, &headers)?;
     let conn = state.db.lock().unwrap();
     let (secret, period): (Vec<u8>, i64) = conn.query_row(
         "SELECT otp_secret, period FROM companies WHERE id = ?1",
@@ -532,28 +556,113 @@ async fn update_settings(
     Ok(Json(json!({ "ok": true })))
 }
 
+/// Oturumun dışarıya gösterilen kimliği: token'ın HMAC'inden türetilir, token'ı açığa çıkarmaz.
+fn public_id(hash: &str) -> &str {
+    &hash[..16]
+}
+
 async fn list_sessions(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<Value>> {
-    let s = require_owner(&state, &headers)?;
+    let s = require_manager(&state, &headers)?;
     let conn = state.db.lock().unwrap();
     let mut stmt = conn.prepare(
-        "SELECT display_name, created_at, last_seen FROM sessions
-         WHERE company_id = ?1 AND role = 'staff' AND expires_at > ?2 ORDER BY last_seen DESC",
+        "SELECT token_hash, display_name, role, created_at, last_seen FROM sessions
+         WHERE company_id = ?1 AND role IN ('staff', 'admin') AND expires_at > ?2
+         ORDER BY role = 'admin' DESC, last_seen DESC",
     )?;
+    let me = s.hash.clone();
     let rows = stmt
         .query_map(params![s.company_id, otp::now() as i64], |r| {
-            Ok(json!({ "display_name": r.get::<_, String>(0)?, "created_at": r.get::<_, i64>(1)?, "last_seen": r.get::<_, i64>(2)? }))
+            let hash: String = r.get(0)?;
+            Ok(json!({
+                "id": public_id(&hash),
+                "display_name": r.get::<_, String>(1)?,
+                "role": r.get::<_, String>(2)?,
+                "created_at": r.get::<_, i64>(3)?,
+                "last_seen": r.get::<_, i64>(4)?,
+                "me": hash == me,
+            }))
         })?
         .collect::<Result<Vec<_>, _>>()?;
     Ok(Json(json!({ "sessions": rows })))
 }
 
+/// "Tüm personeli çıkar": yalnızca personel oturumlarını kapatır, yöneticilere dokunmaz.
 async fn revoke_sessions(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<Value>> {
-    let s = require_owner(&state, &headers)?;
+    let s = require_manager(&state, &headers)?;
     let n = state.db.lock().unwrap().execute(
         "DELETE FROM sessions WHERE company_id = ?1 AND role = 'staff'",
         params![s.company_id],
     )?;
     Ok(Json(json!({ "ok": true, "revoked": n })))
+}
+
+fn find_session(conn: &Connection, company_id: i64, id: &str) -> ApiResult<(String, String)> {
+    if id.len() != 16 || !id.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Err(AppError(StatusCode::NOT_FOUND, "Oturum bulunamadı."));
+    }
+    conn.query_row(
+        "SELECT token_hash, role FROM sessions WHERE company_id = ?1 AND substr(token_hash, 1, 16) = ?2 AND expires_at > ?3",
+        params![company_id, id, otp::now() as i64],
+        |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)),
+    )
+    .optional()?
+    .ok_or(AppError(StatusCode::NOT_FOUND, "Oturum bulunamadı."))
+}
+
+/// Ana yönetici, kanaldaki bir personeli yönetici yapar. Yetki o kişinin bu cihazdaki
+/// oturumuna verilir; böylece şifreyi duyan başka biri aynı adla girip yönetici olamaz.
+async fn promote_session(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let s = require_owner(&state, &headers)?;
+    let conn = state.db.lock().unwrap();
+    let (hash, role) = find_session(&conn, s.company_id, &id)?;
+    if role != "staff" && role != "admin" {
+        return Err(bad("Bu oturumun yetkisi değiştirilemez."));
+    }
+    conn.execute(
+        "UPDATE sessions SET role = 'admin', expires_at = ?1 WHERE token_hash = ?2",
+        params![(otp::now() + ADMIN_SESSION_SECS) as i64, hash],
+    )?;
+    Ok(Json(json!({ "ok": true })))
+}
+
+/// Yöneticilik yetkisini geri alır; kişi normal personel olarak kanalda kalır.
+async fn demote_session(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let s = require_owner(&state, &headers)?;
+    let conn = state.db.lock().unwrap();
+    let (hash, role) = find_session(&conn, s.company_id, &id)?;
+    if role != "admin" {
+        return Err(bad("Bu kişi zaten yönetici değil."));
+    }
+    let now = otp::now();
+    conn.execute(
+        "UPDATE sessions SET role = 'staff', expires_at = MIN(expires_at, ?1) WHERE token_hash = ?2",
+        params![(now + STAFF_SESSION_SECS) as i64, hash],
+    )?;
+    Ok(Json(json!({ "ok": true })))
+}
+
+/// Tek bir kişiyi kanaldan çıkarır. Yöneticiler personeli, ana yönetici herkesi çıkarabilir.
+async fn kick_session(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let s = require_manager(&state, &headers)?;
+    let conn = state.db.lock().unwrap();
+    let (hash, role) = find_session(&conn, s.company_id, &id)?;
+    if role == "owner" || (role == "admin" && !s.is_owner()) {
+        return Err(AppError(StatusCode::FORBIDDEN, "Yöneticileri yalnızca ana yönetici çıkarabilir."));
+    }
+    conn.execute("DELETE FROM sessions WHERE token_hash = ?1", params![hash])?;
+    Ok(Json(json!({ "ok": true })))
 }
 
 // ---------------------------------------------------------------------------
@@ -610,7 +719,7 @@ async fn create_item(
     headers: HeaderMap,
     Json(req): Json<NewItem>,
 ) -> ApiResult<Json<Value>> {
-    let s = require_owner(&state, &headers)?;
+    let s = require_manager(&state, &headers)?;
     if !KINDS.contains(&req.kind.as_str()) {
         return Err(bad("Geçersiz içerik türü."));
     }
@@ -630,7 +739,7 @@ async fn delete_item(
     headers: HeaderMap,
     Path(id): Path<i64>,
 ) -> ApiResult<Json<Value>> {
-    let s = require_owner(&state, &headers)?;
+    let s = require_manager(&state, &headers)?;
     let n = state.db.lock().unwrap().execute(
         "DELETE FROM items WHERE id = ?1 AND company_id = ?2",
         params![id, s.company_id],
@@ -655,7 +764,7 @@ async fn ack_item(
     if !owned {
         return Err(AppError(StatusCode::NOT_FOUND, "İçerik bulunamadı."));
     }
-    if !s.is_owner() {
+    if !s.is_manager() {
         conn.execute(
             "INSERT OR IGNORE INTO acks (item_id, reader) VALUES (?1, ?2)",
             params![id, name_key(&s.display_name)],
@@ -713,6 +822,9 @@ async fn main() {
         .route("/settings", put(update_settings))
         .route("/sessions", get(list_sessions))
         .route("/sessions/revoke", post(revoke_sessions))
+        .route("/sessions/{id}", delete(kick_session))
+        .route("/sessions/{id}/promote", post(promote_session))
+        .route("/sessions/{id}/demote", post(demote_session))
         .route("/items", get(list_items).post(create_item))
         .route("/items/{id}", delete(delete_item))
         .route("/items/{id}/ack", post(ack_item))

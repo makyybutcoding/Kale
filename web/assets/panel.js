@@ -28,7 +28,9 @@ const TITLES = {
   erisim: "Personel ve erişim", ayarlar: "Ayarlar",
 };
 const KIND_LABEL = { duyuru: "Duyuru", toplanti: "Toplantı", veri: "Veri" };
-const isOwner = () => state.me?.role === "owner";
+const isOwner = () => state.me?.role === "owner";          // ana yönetici
+const isManager = () => isOwner() || state.me?.role === "admin"; // ana yönetici veya yönetici
+const ROLE_LABEL = { owner: "Ana yönetici", admin: "Yönetici", staff: "Personel" };
 const initials = (s) => s.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toLocaleUpperCase("tr-TR") || "?";
 
 // ---------------------------------------------------------------------------
@@ -63,7 +65,7 @@ function upcoming() {
   const now = Date.now();
   return meetings().filter((m) => m.at && m.at.getTime() + (Number(m.data.duration) || 60) * 60000 >= now);
 }
-const unread = () => isOwner() ? [] : byKind("duyuru").filter((i) => !i.read_by_me);
+const unread = () => isManager() ? [] : byKind("duyuru").filter((i) => !i.read_by_me);
 
 // ---------------------------------------------------------------------------
 // Biçimlendirme
@@ -85,12 +87,18 @@ function relDay(d) {
 
 function emptyState(ic, title, text, action) {
   return `<div class="empty"><div class="ei">${icon(ic)}</div><h4>${esc(title)}</h4><p>${esc(text)}</p>${
-    action && isOwner() ? `<button class="btn btn-primary btn-sm" data-compose="${action}">${icon("plus")}Oluştur</button>` : ""}</div>`;
+    action && isManager() ? `<button class="btn btn-primary btn-sm" data-compose="${action}">${icon("plus")}Oluştur</button>` : ""}</div>`;
+}
+
+// Yöneticiler için her öğenin üstünde doğrudan "Sil" düğmesi
+function withDelete(html, it) {
+  if (!isManager()) return html;
+  return `<div class="entry-wrap">${html}<button class="entry-del" data-action="delete" data-id="${it.id}" aria-label="${esc(it.data.title)} öğesini sil" title="Sil">${icon("trash")}</button></div>`;
 }
 
 function announcementEntry(a) {
   const imp = a.data.important;
-  return `<button class="entry ${!isOwner() && !a.read_by_me ? "unread" : ""}" data-open="${a.id}">
+  return withDelete(`<button class="entry ${!isManager() && !a.read_by_me ? "unread" : ""}" data-open="${a.id}">
     <span class="ei ${imp ? "warn" : ""}">${icon("megaphone")}</span>
     <span class="body">
       <h4>${esc(a.data.title)} ${imp ? '<span class="tag tag-warn">Önemli</span>' : ""}</h4>
@@ -98,16 +106,16 @@ function announcementEntry(a) {
       <span class="meta">
         <span>${icon("clock")}${esc(timeAgo(a.created_at))}</span>
         <span>${icon("users")}${esc(a.author)}</span>
-        ${isOwner() ? `<span>${icon("eye")}${a.reads} kişi okudu</span>` : ""}
+        ${isManager() ? `<span>${icon("eye")}${a.reads} kişi okudu</span>` : ""}
       </span>
     </span>
-  </button>`;
+  </button>`, a);
 }
 
 function meetingEntry(m) {
   const at = m.at;
   const past = at && at.getTime() + (Number(m.data.duration) || 60) * 60000 < Date.now();
-  return `<button class="entry ${past ? "past" : ""}" data-open="${m.id}">
+  return withDelete(`<button class="entry ${past ? "past" : ""}" data-open="${m.id}">
     <span class="date-tile"><small>${at ? esc(monthShort(at)) : "—"}</small><b>${at ? at.getDate() : "?"}</b></span>
     <span class="body">
       <h4>${esc(m.data.title)} ${!past && at && relDay(at) === "Bugün" ? '<span class="tag tag-accent"><span class="dot"></span>Bugün</span>' : ""}${past ? '<span class="tag">Geçti</span>' : ""}</h4>
@@ -117,16 +125,16 @@ function meetingEntry(m) {
       </span>
       ${m.data.agenda ? `<p>${esc(m.data.agenda)}</p>` : ""}
     </span>
-  </button>`;
+  </button>`, m);
 }
 
 function recordCard(r) {
-  return `<button class="card record" data-open="${r.id}">
+  return withDelete(`<button class="card record" data-open="${r.id}">
     <span class="tag tag-brand">${esc(r.data.category || "Genel")}</span>
     <h4>${esc(r.data.title)}</h4>
     <p>${esc(r.data.body)}</p>
     <span class="meta"><span>${esc(timeAgo(r.created_at))}</span><span>${icon("lock", "")}</span></span>
-  </button>`;
+  </button>`, r);
 }
 
 // ---------------------------------------------------------------------------
@@ -192,11 +200,11 @@ function viewGenel() {
   const ann = byKind("duyuru").slice(0, 4);
   const up = upcoming().slice(0, 4);
   const annList = ann.length ? `<div class="list">${ann.map(announcementEntry).join("")}</div>`
-    : emptyState("megaphone", "Henüz duyuru yok", isOwner() ? "İlk duyurunuzu yayınlayın; personeliniz panelinde görsün." : "Yeni duyurular burada görünecek.", "duyuru");
+    : emptyState("megaphone", "Henüz duyuru yok", isManager() ? "İlk duyurunuzu yayınlayın; personeliniz panelinde görsün." : "Yeni duyurular burada görünecek.", "duyuru");
   const meetList = up.length ? `<div class="list">${up.map(meetingEntry).join("")}</div>`
-    : emptyState("calendar", "Yaklaşan toplantı yok", isOwner() ? "Bir toplantı planlayın." : "Planlanan toplantılar burada görünecek.", "toplanti");
+    : emptyState("calendar", "Yaklaşan toplantı yok", isManager() ? "Bir toplantı planlayın." : "Planlanan toplantılar burada görünecek.", "toplanti");
 
-  if (isOwner()) {
+  if (isManager()) {
     return `${keyMismatchBanner()}
     <div class="grid grid-hero">${codeCard()}${inviteCard()}</div>
     <div class="grid grid-3" style="margin-top:18px">
@@ -234,9 +242,9 @@ function viewDuyuru() {
   if (!state.dk) return noKeyView();
   const list = byKind("duyuru");
   return `${keyMismatchBanner()}
-  <div class="page-head"><div><h2>Duyurular</h2><p>${isOwner() ? "Personelinize şifreli duyurular gönderin, kimlerin okuduğunu görün." : "Şirketinizden gelen tüm duyurular."}</p></div>
-  ${isOwner() ? `<button class="btn btn-primary" data-compose="duyuru">${icon("plus")}Yeni duyuru</button>` : ""}</div>
-  ${list.length ? `<div class="list">${list.map(announcementEntry).join("")}</div>` : emptyState("megaphone", "Henüz duyuru yok", isOwner() ? "İlk duyurunuzu yayınlayın." : "Yeni duyurular burada görünecek.", "duyuru")}`;
+  <div class="page-head"><div><h2>Duyurular</h2><p>${isManager() ? "Personelinize şifreli duyurular gönderin, kimlerin okuduğunu görün." : "Şirketinizden gelen tüm duyurular."}</p></div>
+  ${isManager() ? `<button class="btn btn-primary" data-compose="duyuru">${icon("plus")}Yeni duyuru</button>` : ""}</div>
+  ${list.length ? `<div class="list">${list.map(announcementEntry).join("")}</div>` : emptyState("megaphone", "Henüz duyuru yok", isManager() ? "İlk duyurunuzu yayınlayın." : "Yeni duyurular burada görünecek.", "duyuru")}`;
 }
 
 function viewToplanti() {
@@ -246,8 +254,8 @@ function viewToplanti() {
   const past = all.filter((m) => !up.includes(m)).reverse();
   return `${keyMismatchBanner()}
   <div class="page-head"><div><h2>Toplantılar</h2><p>Yaklaşan ve geçmiş toplantılar, tarih sırasıyla.</p></div>
-  ${isOwner() ? `<button class="btn btn-primary" data-compose="toplanti">${icon("plus")}Toplantı planla</button>` : ""}</div>
-  ${up.length ? `<div class="list">${up.map(meetingEntry).join("")}</div>` : emptyState("calendar", "Yaklaşan toplantı yok", isOwner() ? "Tarih, saat ve yer belirleyerek bir toplantı planlayın." : "Planlanan toplantılar burada görünecek.", "toplanti")}
+  ${isManager() ? `<button class="btn btn-primary" data-compose="toplanti">${icon("plus")}Toplantı planla</button>` : ""}</div>
+  ${up.length ? `<div class="list">${up.map(meetingEntry).join("")}</div>` : emptyState("calendar", "Yaklaşan toplantı yok", isManager() ? "Tarih, saat ve yer belirleyerek bir toplantı planlayın." : "Planlanan toplantılar burada görünecek.", "toplanti")}
   ${past.length ? `<div class="section-title" style="margin-top:32px">Geçmiş toplantılar</div><div class="list">${past.slice(0, 20).map(meetingEntry).join("")}</div>` : ""}`;
 }
 
@@ -263,26 +271,44 @@ function viewVeri() {
   );
   return `${keyMismatchBanner()}
   <div class="page-head"><div><h2>Şirket verileri</h2><p>Prosedürler, iletişim bilgileri, rakamlar — şifreli bilgi bankası.</p></div>
-  ${isOwner() ? `<button class="btn btn-primary" data-compose="veri">${icon("plus")}Yeni kayıt</button>` : ""}</div>
+  ${isManager() ? `<button class="btn btn-primary" data-compose="veri">${icon("plus")}Yeni kayıt</button>` : ""}</div>
   ${all.length ? `<div class="toolbar">
       <label class="search">${icon("search")}<input class="input" id="v-search" placeholder="Kayıtlarda ara" value="${esc(state.vSearch)}" aria-label="Kayıtlarda ara"></label>
       <div class="chips">${cats.map((c) => `<button class="chip" data-cat="${esc(c)}" aria-pressed="${c === state.vFilter}">${esc(c)}</button>`).join("")}</div>
     </div>
     ${list.length ? `<div class="records">${list.map(recordCard).join("")}</div>` : emptyState("search", "Sonuç bulunamadı", "Farklı bir arama veya kategori deneyin.")}`
-    : emptyState("database", "Henüz kayıt yok", isOwner() ? "Şirket prosedürleri, telefon rehberi veya önemli bilgileri ekleyin." : "Paylaşılan şirket verileri burada görünecek.", "veri")}`;
+    : emptyState("database", "Henüz kayıt yok", isManager() ? "Şirket prosedürleri, telefon rehberi veya önemli bilgileri ekleyin." : "Paylaşılan şirket verileri burada görünecek.", "veri")}`;
+}
+
+function sessionActions(s) {
+  if (s.me) return '<span class="subtle">Siz</span>';
+  const btns = [];
+  if (isOwner()) {
+    btns.push(s.role === "admin"
+      ? `<button class="btn btn-sm btn-ghost" data-action="demote" data-sid="${s.id}" data-name="${esc(s.display_name)}">Yetkiyi al</button>`
+      : `<button class="btn btn-sm" data-action="promote" data-sid="${s.id}" data-name="${esc(s.display_name)}">${icon("shield")}Yönetici yap</button>`);
+  }
+  if (s.role === "staff" || isOwner()) {
+    btns.push(`<button class="btn btn-sm btn-danger" data-action="kick" data-sid="${s.id}" data-name="${esc(s.display_name)}" aria-label="${esc(s.display_name)} adlı kişiyi çıkar">${icon("logout")}Çıkar</button>`);
+  }
+  return `<div class="row-actions">${btns.join("")}</div>`;
 }
 
 function viewErisim() {
+  const staffCount = state.sessions.filter((s) => s.role === "staff").length;
+  const admins = state.sessions.filter((s) => s.role === "admin").length;
   const rows = state.sessions.map((s) => `<tr>
-    <td><span class="who"><span class="av">${esc(initials(s.display_name))}</span>${esc(s.display_name)}</span></td>
-    <td class="muted">${esc(timeAgo(s.created_at))}</td>
+    <td><span class="who"><span class="av ${s.role === "admin" ? "admin" : ""}">${esc(initials(s.display_name))}</span>${esc(s.display_name)}</span></td>
+    <td>${s.role === "admin" ? `<span class="tag tag-brand">${icon("shield")}Yönetici</span>` : '<span class="tag">Personel</span>'}</td>
     <td>${Date.now() / 1000 - s.last_seen < 300 ? '<span class="tag tag-accent"><span class="dot"></span>Çevrimiçi</span>' : `<span class="muted">${esc(timeAgo(s.last_seen))}</span>`}</td>
+    <td>${sessionActions(s)}</td>
   </tr>`).join("");
-  return `<div class="page-head"><div><h2>Personel ve erişim</h2><p>Şirket kanalında oturumu açık olan personel. Oturumlar 12 saat sonra kendiliğinden kapanır.</p></div>
-    <button class="btn btn-danger" data-action="revoke" ${state.sessions.length ? "" : "disabled"}>${icon("logout")}Tüm oturumları kapat</button></div>
+  return `<div class="page-head"><div><h2>Personel ve erişim</h2><p>Kanalda oturumu açık olan kişiler. Personel oturumu 12 saatte kapanır; yöneticiler kullandıkça açık kalır.</p></div>
+    <button class="btn btn-danger" data-action="revoke" ${staffCount ? "" : "disabled"}>${icon("logout")}Tüm personeli çıkar</button></div>
   <div class="grid grid-hero">${codeCard()}${inviteCard()}</div>
-  <div class="section-title" style="margin-top:28px">Aktif oturumlar (${state.sessions.length})</div>
-  ${state.sessions.length ? `<div class="card table-card"><table class="people"><thead><tr><th>Personel</th><th>Giriş</th><th>Son görülme</th></tr></thead><tbody>${rows}</tbody></table></div>`
+  ${isOwner() ? `<div class="alert alert-brand" style="margin-top:24px">${icon("shield")}<div><b>Yönetici atamak için:</b> kişi önce şirket şifresiyle kanala girsin, sonra listede adının yanındaki <b>Yönetici yap</b>'a basın. Yönetici duyuru, toplantı ve veri ekleyip silebilir; şirket şifresini görür. Yetki o kişinin cihazına verilir.</div></div>` : ""}
+  <div class="section-title" style="margin-top:28px">Aktif oturumlar (${state.sessions.length}${admins ? ` · ${admins} yönetici` : ""})</div>
+  ${state.sessions.length ? `<div class="card table-card"><table class="people"><thead><tr><th>Kişi</th><th>Rol</th><th>Son görülme</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
     : emptyState("users", "Şu an kanalda kimse yok", "Personeliniz şirket şifresiyle giriş yaptığında burada görünecek.")}`;
 }
 
@@ -302,7 +328,7 @@ function viewAyarlar() {
   </div>
   <div class="section-title">Güvenlik</div>
   <div class="card settings-card">
-    <div class="setting"><div><h4>Tüm personel oturumlarını kapat</h4><p>Herkesin yeniden şirket şifresiyle giriş yapması gerekir.</p></div>
+    <div class="setting"><div><h4>Tüm personeli çıkar</h4><p>Personelin yeniden şirket şifresiyle girmesi gerekir. Yöneticiler etkilenmez.</p></div>
       <button class="btn btn-danger" data-action="revoke">${icon("logout")}Oturumları kapat</button></div>
     <div class="setting"><div><h4>Anahtar parmak izi</h4><p>Personelinizin cihazındaki parmak iziyle aynı olmalıdır.</p></div>
       <span class="tag mono">${esc(state.fp || "—")}</span></div>
@@ -317,7 +343,7 @@ function viewAyarlar() {
 const VIEWS = { genel: viewGenel, duyuru: viewDuyuru, toplanti: viewToplanti, veri: viewVeri, erisim: viewErisim, ayarlar: viewAyarlar };
 
 function render() {
-  if (!isOwner() && (state.view === "erisim" || state.view === "ayarlar")) state.view = "genel";
+  if ((state.view === "erisim" && !isManager()) || (state.view === "ayarlar" && !isOwner())) state.view = "genel";
   document.querySelectorAll("[data-view]").forEach((b) => { if (b.dataset.view === state.view) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
   $("view-title").textContent = TITLES[state.view];
   document.title = `${TITLES[state.view]} — ${state.me.company} · Kale`;
@@ -368,7 +394,7 @@ function paintCountdown() {
 }
 
 setInterval(() => {
-  if (!isOwner() || !state.code) return;
+  if (!isManager() || !state.code) return;
   if (remaining() <= 0) refreshCode(true);
   else paintCountdown();
 }, 1000);
@@ -470,7 +496,7 @@ function openItem(id) {
   if (it.kind === "duyuru") {
     tag = d.important ? '<span class="tag tag-warn">Önemli duyuru</span>' : '<span class="tag tag-brand">Duyuru</span>';
     body = `<h3>${esc(d.title)}</h3>
-      <div class="meta"><span>${icon("users")}${esc(it.author)}</span><span>${icon("clock")}${esc(new Date(it.created_at * 1000).toLocaleString("tr-TR", { dateStyle: "long", timeStyle: "short" }))}</span>${isOwner() ? `<span>${icon("eye")}${it.reads} kişi okudu</span>` : ""}</div>
+      <div class="meta"><span>${icon("users")}${esc(it.author)}</span><span>${icon("clock")}${esc(new Date(it.created_at * 1000).toLocaleString("tr-TR", { dateStyle: "long", timeStyle: "short" }))}</span>${isManager() ? `<span>${icon("eye")}${it.reads} kişi okudu</span>` : ""}</div>
       <div class="text">${esc(d.body)}</div>`;
   } else if (it.kind === "toplanti") {
     const at = meetingTime(it);
@@ -492,11 +518,11 @@ function openItem(id) {
   $("reader-body").innerHTML = body;
   $("reader-foot").innerHTML = `<span class="e2e-note">${icon("lock")}Bu cihazda çözüldü</span>
     ${it.kind === "veri" ? `<button class="btn btn-sm" data-action="copy-record" data-id="${it.id}">${icon("copy")}Kopyala</button>` : ""}
-    ${isOwner() ? `<button class="btn btn-sm btn-danger" data-action="delete" data-id="${it.id}">${icon("trash")}Sil</button>` : ""}
+    ${isManager() ? `<button class="btn btn-sm btn-danger" data-action="delete" data-id="${it.id}">${icon("trash")}Sil</button>` : ""}
     <button class="btn btn-sm btn-primary" data-action="close-reader">Kapat</button>`;
   $("reader").showModal();
 
-  if (!isOwner() && !it.read_by_me && it.kind === "duyuru") {
+  if (!isManager() && !it.read_by_me && it.kind === "duyuru") {
     it.read_by_me = true;
     api(`/items/${it.id}/ack`, { method: "POST" }).catch(() => {});
     render();
@@ -504,11 +530,12 @@ function openItem(id) {
 }
 $("reader-close").addEventListener("click", () => $("reader").close());
 
-function confirmDialog(title, text, yes = "Onayla") {
+function confirmDialog(title, text, yes = "Onayla", danger = true) {
   return new Promise((resolve) => {
     $("confirm-title").textContent = title;
     $("confirm-text").textContent = text;
     $("confirm-yes").textContent = yes;
+    $("confirm-yes").className = danger ? "btn btn-danger" : "btn btn-primary";
     const dlg = $("confirm");
     const done = (v) => { dlg.close(); resolve(v); };
     $("confirm-yes").onclick = () => done(true);
@@ -524,7 +551,7 @@ function confirmDialog(title, text, yes = "Onayla") {
 
 async function logout() {
   try { await api("/logout", { method: "POST" }); } catch { /* yine de çık */ }
-  if (isOwner()) forgetDk(state.me.company); // yönetici parolayla yeniden açabilir
+  if (isOwner()) forgetDk(state.me.company); // ana yönetici parolayla yeniden açabilir
   location.href = isOwner() ? "giris.html#yonetici" : "giris.html";
 }
 
@@ -566,19 +593,42 @@ document.addEventListener("click", async (e) => {
       return;
     }
     case "revoke": {
-      if (!(await confirmDialog("Tüm personel oturumları kapatılsın mı?", "Kanaldaki herkes çıkış yapacak ve yeniden şirket şifresiyle girmesi gerekecek.", "Oturumları kapat"))) return;
+      if (!(await confirmDialog("Tüm personel çıkarılsın mı?", "Personel çıkış yapacak ve yeniden şirket şifresiyle girmesi gerekecek. Yöneticiler kanalda kalır.", "Personeli çıkar"))) return;
       try {
         const r = await api("/sessions/revoke", { method: "POST" });
-        state.sessions = [];
-        toast(`${r.revoked} oturum kapatıldı`);
+        await refreshSessions();
+        toast(`${r.revoked} personel çıkarıldı`);
         render();
       } catch (ex) { toast(ex.message, "err"); }
       return;
     }
+    case "promote": {
+      const name = t.dataset.name;
+      if (!(await confirmDialog(`${name} yönetici yapılsın mı?`, "Duyuru, toplantı ve veri ekleyip silebilecek, şirket şifresini görebilecek. Oturumu kullandıkça açık kalacak; şifre değişince çıkmayacak.", "Yönetici yap", false))) return;
+      try { await api(`/sessions/${t.dataset.sid}/promote`, { method: "POST" }); await refreshSessions(); toast(`${name} artık yönetici`); render(); }
+      catch (ex) { toast(ex.message, "err"); }
+      return;
+    }
+    case "demote": {
+      const name = t.dataset.name;
+      if (!(await confirmDialog(`${name} adlı kişinin yöneticiliği alınsın mı?`, "Kanalda normal personel olarak kalır; içerik ekleyip silemez.", "Yetkiyi al"))) return;
+      try { await api(`/sessions/${t.dataset.sid}/demote`, { method: "POST" }); await refreshSessions(); toast(`${name} artık personel`); render(); }
+      catch (ex) { toast(ex.message, "err"); }
+      return;
+    }
+    case "kick": {
+      const name = t.dataset.name;
+      if (!(await confirmDialog(`${name} kanaldan çıkarılsın mı?`, "Bu cihazdaki oturumu hemen kapanır. Tekrar girmek için güncel şirket şifresi gerekir.", "Çıkar"))) return;
+      try { await api(`/sessions/${t.dataset.sid}`, { method: "DELETE" }); await refreshSessions(); toast(`${name} çıkarıldı`); render(); }
+      catch (ex) { toast(ex.message, "err"); }
+      return;
+    }
     case "delete": {
       const id = Number(t.dataset.id);
-      $("reader").close();
-      if (!(await confirmDialog("Bu içerik silinsin mi?", "Silinen içerik tüm personel için kalıcı olarak kaldırılır.", "Sil"))) return;
+      if ($("reader").open) $("reader").close();
+      const it = state.items.find((i) => i.id === id);
+      const what = it ? `“${it.data.title}”` : "Bu içerik";
+      if (!(await confirmDialog(`${what} silinsin mi?`, "Herkes için kalıcı olarak kaldırılır, geri alınamaz.", "Sil"))) return;
       try { await api(`/items/${id}`, { method: "DELETE" }); state.items = state.items.filter((i) => i.id !== id); toast("İçerik silindi"); render(); }
       catch (ex) { toast(ex.message, "err"); }
     }
@@ -622,9 +672,13 @@ $("scrim").addEventListener("click", () => $("app").classList.remove("menu-open"
 // Başlangıç
 // ---------------------------------------------------------------------------
 
+async function refreshSessions() {
+  state.sessions = (await api("/sessions")).sessions;
+}
+
 async function refreshAll() {
   const jobs = [loadItems()];
-  if (isOwner()) jobs.push(api("/sessions").then((r) => (state.sessions = r.sessions)));
+  if (isManager()) jobs.push(refreshSessions());
   await Promise.all(jobs);
 }
 
@@ -644,11 +698,20 @@ async function init() {
   $("company-av").textContent = initials(m.company);
   $("me-name").textContent = m.display_name;
   $("me-av").textContent = initials(m.display_name);
-  $("me-role").textContent = isOwner() ? "Yönetici" : "Personel";
+  $("me-role").textContent = ROLE_LABEL[m.role] || "Personel";
+  document.querySelectorAll(".manager-only").forEach((el) => (el.hidden = !isManager()));
   document.querySelectorAll(".owner-only").forEach((el) => (el.hidden = !isOwner()));
 
   state.dk = loadDk(m.company);
   if (state.dk) state.fp = await fingerprint(state.dk);
+
+  try {
+    const changed = sessionStorage.getItem("kale.roleChanged");
+    if (changed) {
+      sessionStorage.removeItem("kale.roleChanged");
+      setTimeout(() => toast(changed === "admin" ? "Yönetici yapıldınız. Artık içerik ekleyip silebilirsiniz." : "Yöneticilik yetkiniz kaldırıldı."), 300);
+    }
+  } catch { /* yok */ }
 
   const hash = location.hash.slice(1);
   if (hash === "hosgeldin") {
@@ -659,7 +722,7 @@ async function init() {
   }
 
   try {
-    await Promise.all([refreshAll(), isOwner() ? refreshCode(false) : null]);
+    await Promise.all([refreshAll(), isManager() ? refreshCode(false) : null]);
   } catch (ex) {
     if (ex.status === 401) { location.href = "giris.html"; return; }
     toast(ex.message, "err");
@@ -671,8 +734,15 @@ async function init() {
     if (document.hidden || document.querySelector("dialog[open]")) return;
     try {
       const before = state.items.length;
+      // Rol değiştiyse (yönetici yapıldı ya da yetki alındı) paneli yeni yetkilerle aç
+      const me = await api("/me");
+      if (me.role !== state.me.role) {
+        try { sessionStorage.setItem("kale.roleChanged", me.role); } catch { /* yok */ }
+        location.reload();
+        return;
+      }
       await refreshAll();
-      if (state.items.length > before && !isOwner()) toast("Yeni içerik var");
+      if (state.items.length > before && !isManager()) toast("Yeni içerik var");
       if (!document.activeElement || document.activeElement === document.body) render();
     } catch (ex) {
       if (ex.status === 401) location.href = "giris.html";

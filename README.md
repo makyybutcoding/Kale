@@ -61,6 +61,16 @@ Ortam değişkenleri:
 > Web Crypto yalnızca güvenli bağlamda çalışır: `localhost` veya **HTTPS**. Canlıda mutlaka
 > HTTPS arkasında (ör. Caddy / nginx) çalıştırın.
 
+## Roller
+
+| Rol | Nasıl olunur | Yapabilecekleri | Oturum |
+|---|---|---|---|
+| **Ana yönetici** | Şirketi açan; şirket adı + yönetici parolasıyla girer | Her şey: içerik, şifre, ayarlar, yönetici atama | 7 gün |
+| **Yönetici** | Ana yönetici, kanaldaki bir personeli "Yönetici yap" ile yükseltir | Duyuru/toplantı/veri ekleme ve silme, şirket şifresini görme, personeli çıkarma | Kullandıkça uzar (90 gün hareketsizlikte kapanır); şifre değişse ve "tüm personeli çıkar" denilse de açık kalır |
+| **Personel** | Şirket adı + 6 haneli şifre | Okuma | 12 saat |
+
+Yöneticilik yetkisi kişinin adına değil, **o cihazdaki oturumuna** verilir; şifreyi duyan başka biri aynı adla girip yönetici olamaz. Yönetici çıkış yaparsa ya da çerezlerini silerse tekrar personel olarak girer ve yeniden atanması gerekir.
+
 ## Sayfalar
 
 - `/` — tanıtım sitesi (nasıl çalışır, özellikler, güvenlik, fiyatlar, SSS)
