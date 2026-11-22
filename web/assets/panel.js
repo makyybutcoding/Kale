@@ -266,11 +266,13 @@ function viewVeri() {
   const all = byKind("veri");
   const cats = ["Tümü", ...new Set(all.map((r) => r.data.category || "Genel"))];
   if (!cats.includes(state.vFilter)) state.vFilter = "Tümü";
-  const fold = (x) => String(x || "").replace(/[İIı]/g, "i").toLowerCase();
+  // Arama esnek: büyük/küçük harf ve Türkçe karakterler fark etmez ("ILETISIM" → "İletişim")
+  const TR = { ş: "s", ç: "c", ğ: "g", ö: "o", ü: "u" };
+  const fold = (x) => String(x || "").replace(/[İIı]/g, "i").toLowerCase().replace(/[şçğöü]/g, (c) => TR[c]);
   const q = fold(state.vSearch.trim());
   const list = all.filter((r) =>
     (state.vFilter === "Tümü" || (r.data.category || "Genel") === state.vFilter) &&
-    (!q || fold(`${r.data.title} ${r.data.body} ${r.data.category}`).includes(q))
+    (!q || fold(`${r.data.title} ${r.data.body} ${r.data.category || "Genel"}`).includes(q))
   );
   return `${keyMismatchBanner()}
   <div class="page-head"><div><h2>Şirket verileri</h2><p>Prosedürler, iletişim bilgileri, rakamlar — şifreli bilgi bankası.</p></div>
