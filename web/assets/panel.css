@@ -59,8 +59,9 @@ body { min-height: 100dvh; }
 .grid-hero { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
 .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (max-width: 1150px) { .grid-hero { grid-template-columns: 1fr; } }
-@media (max-width: 760px) { .grid-3, .grid-2 { grid-template-columns: 1fr; } }
+@media (max-width: 1150px) { .grid-hero { grid-template-columns: minmax(0, 1fr); } }
+.grid > * { min-width: 0; }
+@media (max-width: 760px) { .grid-3, .grid-2 { grid-template-columns: minmax(0, 1fr); } }
 
 .panel-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
 .panel-title h3 { font-size: 18px; display: flex; align-items: center; gap: 10px; }

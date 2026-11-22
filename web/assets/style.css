@@ -276,7 +276,7 @@ p { margin: 0; }
 /* ---------- Logo: kale burcu + "kale" ---------- */
 .logo { display: inline-flex; align-items: center; gap: 10px; font-family: var(--display); font-weight: 800; font-size: 21px; letter-spacing: -0.04em; }
 .logo-mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; background: var(--brand); color: var(--brand-ink); box-shadow: 2px 2px 0 var(--ink); }
-.logo-mark svg { width: 19px; height: 19px; }
+.logo-mark svg { width: 26px; height: 26px; }
 
 /* ---------- Bildirim ---------- */
 .toasts { position: fixed; z-index: 150; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); display: grid; gap: 8px; width: min(420px, calc(100% - 32px)); }
