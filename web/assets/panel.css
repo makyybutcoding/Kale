@@ -307,3 +307,19 @@ body { min-height: 100dvh; }
 }
 .people .who .av.ban { background: var(--danger-soft); color: var(--danger); }
 .people .who .av.ban svg { width: 15px; height: 15px; }
+
+/* Test bulguları: boşluksuz uzun metin hiçbir yerde sayfayı yana taşırmasın */
+.entry h4, .entry p, .record h4, .record p, .reader h3, .reader .text, .reader .fact b,
+.welcome h2, .people .who, .chip, .company-chip b, .me b, #confirm-title, #confirm-text {
+  overflow-wrap: anywhere; word-break: break-word;
+}
+.records { grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); }
+.record, .entry .body, .records > *, .list > * { min-width: 0; }
+.chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Telefonda dokunma alanları en az 44 px */
+@media (max-width: 900px) {
+  .icon-btn { width: 44px; height: 44px; }
+  .btn-sm { --h: 40px; }
+  .tabbar .count { top: 2px; left: calc(50% + 6px); }
+}

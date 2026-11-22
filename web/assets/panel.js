@@ -1,6 +1,6 @@
 import { api, hydrateIcons, bindThemeButtons, icon, esc, toast, copyText, setBusy, timeAgo } from "./common.js";
 import {
-  cryptoAvailable, loadDk, saveDk, forgetDk, fingerprint, inviteLink, parseInvite, encryptItem, decryptItem,
+  cryptoAvailable, loadDk, saveDk, forgetDk, fingerprint, inviteLink, parseInvite, encryptItem, decryptItem, nameKey,
 } from "./crypto.js";
 
 hydrateIcons();
@@ -252,7 +252,8 @@ function viewToplanti() {
   if (!state.dk) return noKeyView();
   const all = meetings();
   const up = upcoming();
-  const past = all.filter((m) => !up.includes(m)).reverse();
+  const upIds = new Set(up.map((m) => m.id));
+  const past = all.filter((m) => !upIds.has(m.id)).reverse();
   return `${keyMismatchBanner()}
   <div class="page-head"><div><h2>Toplantılar</h2><p>Yaklaşan ve geçmiş toplantılar, tarih sırasıyla.</p></div>
   ${isManager() ? `<button class="btn btn-primary" data-compose="toplanti">${icon("plus")}Toplantı planla</button>` : ""}</div>
@@ -265,10 +266,11 @@ function viewVeri() {
   const all = byKind("veri");
   const cats = ["Tümü", ...new Set(all.map((r) => r.data.category || "Genel"))];
   if (!cats.includes(state.vFilter)) state.vFilter = "Tümü";
-  const q = state.vSearch.toLocaleLowerCase("tr-TR");
+  const fold = (x) => String(x || "").replace(/[İIı]/g, "i").toLowerCase();
+  const q = fold(state.vSearch.trim());
   const list = all.filter((r) =>
     (state.vFilter === "Tümü" || (r.data.category || "Genel") === state.vFilter) &&
-    (!q || `${r.data.title} ${r.data.body} ${r.data.category}`.toLocaleLowerCase("tr-TR").includes(q))
+    (!q || fold(`${r.data.title} ${r.data.body} ${r.data.category}`).includes(q))
   );
   return `${keyMismatchBanner()}
   <div class="page-head"><div><h2>Şirket verileri</h2><p>Prosedürler, iletişim bilgileri, rakamlar — şifreli bilgi bankası.</p></div>
@@ -633,11 +635,14 @@ document.addEventListener("click", async (e) => {
     }
     case "delete": {
       const id = Number(t.dataset.id);
-      if ($("reader").open) $("reader").close();
       const it = state.items.find((i) => i.id === id);
-      const what = it ? `“${it.data.title}”` : "Bu içerik";
+      const what = it ? `“${it.data.title.length > 60 ? it.data.title.slice(0, 60) + "…" : it.data.title}”` : "Bu içerik";
       if (!(await confirmDialog(`${what} silinsin mi?`, "Herkes için kalıcı olarak kaldırılır, geri alınamaz.", "Sil"))) return;
-      try { await api(`/items/${id}`, { method: "DELETE" }); state.items = state.items.filter((i) => i.id !== id); toast("İçerik silindi"); render(); }
+      try {
+        await api(`/items/${id}`, { method: "DELETE" });
+        if ($("reader").open) $("reader").close();
+        state.items = state.items.filter((i) => i.id !== id); toast("İçerik silindi"); render();
+      }
       catch (ex) { toast(ex.message, "err"); }
     }
   }
@@ -659,8 +664,14 @@ document.addEventListener("submit", async (e) => {
   e.preventDefault();
   const inv = parseInvite($("key-input").value);
   if (!inv) return toast("Geçerli bir davet bağlantısı değil.", "err");
-  if (inv.company.toLocaleLowerCase("tr-TR").trim() !== state.me.company.toLocaleLowerCase("tr-TR").trim()) {
+  if (nameKey(inv.company) !== nameKey(state.me.company)) {
     return toast("Bu bağlantı başka bir şirkete ait.", "err");
+  }
+  // Kaydetmeden önce anahtarın içerikleri gerçekten çözdüğünü doğrula (yanlış anahtar saklanmasın)
+  const { items } = await api("/items");
+  if (items.length) {
+    try { await decryptItem(inv.dk, items[0]); }
+    catch { return toast("Bu bağlantıdaki anahtar şirketin içeriklerini açmıyor. Yöneticinizden güncel davet bağlantısını isteyin.", "err"); }
   }
   saveDk(state.me.company, inv.dk);
   state.dk = inv.dk;
@@ -771,7 +782,9 @@ async function init() {
       }
       await refreshAll();
       if (state.items.length > before && !isManager()) toast("Yeni içerik var");
-      if (!document.activeElement || document.activeElement === document.body) render();
+      const ae = document.activeElement;
+      const typing = ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.isContentEditable);
+      if (!typing) render();
     } catch (ex) {
       if (ex.status === 401) location.href = "giris.html";
     }

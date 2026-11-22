@@ -16,7 +16,7 @@
   --border-strong: rgba(21, 24, 29, 0.17);
   --text: #15181d;
   --text-2: #4a4f57;
-  --text-3: #7c8189;
+  --text-3: #646972;
   --brand: #2238b8;          /* İznik kobalt */
   --brand-2: #3550d6;
   --brand-ink: #ffffff;
@@ -59,7 +59,7 @@
     --border-strong: rgba(236, 238, 232, 0.16);
     --text: #eceee8;
     --text-2: #a9aeb6;
-    --text-3: #737983;
+    --text-3: #9298a2;
     --brand: #7f93ff;
     --brand-2: #9aaaff;
     --brand-ink: #0b0e1a;
@@ -90,7 +90,7 @@
   --border-strong: rgba(236, 238, 232, 0.16);
   --text: #eceee8;
   --text-2: #a9aeb6;
-  --text-3: #737983;
+  --text-3: #9298a2;
   --brand: #7f93ff;
   --brand-2: #9aaaff;
   --brand-ink: #0b0e1a;

@@ -88,6 +88,7 @@ export function toast(msg, type = "ok") {
   t.className = "toast " + type;
   t.innerHTML = icon(type === "ok" ? "check" : "alert") + `<span>${esc(msg)}</span>`;
   toastBox.appendChild(t);
+  while (toastBox.children.length > 3) toastBox.firstElementChild.remove();
   setTimeout(() => { t.style.opacity = "0"; t.style.transition = "opacity .3s"; }, 3200);
   setTimeout(() => t.remove(), 3600);
 }

@@ -7,7 +7,8 @@ bindThemeButtons();
 const $ = (id) => document.getElementById(id);
 
 const params = new URLSearchParams(location.search);
-if (params.get("plan") === "aylik") document.querySelector('input[name=plan][value=aylik]').checked = true;
+const planParam = params.get("plan");
+if (planParam === "aylik" || planParam === "yillik") document.querySelector(`input[name=plan][value=${planParam}]`).checked = true;
 if (!cryptoAvailable()) $("no-crypto").hidden = false;
 
 document.querySelectorAll("[data-reveal]").forEach((b) => {

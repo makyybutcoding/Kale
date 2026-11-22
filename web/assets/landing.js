@@ -13,6 +13,17 @@ const onScroll = () => nav.classList.toggle("scrolled", scrollY > 8);
 addEventListener("scroll", onScroll, { passive: true });
 onScroll();
 
+// Telefonda menü
+const menuBtn = $("nav-menu-btn");
+const setMenu = (open) => {
+  nav.classList.toggle("menu-open", open);
+  menuBtn.setAttribute("aria-expanded", String(open));
+  menuBtn.setAttribute("aria-label", open ? "Menüyü kapat" : "Menüyü aç");
+};
+menuBtn.addEventListener("click", () => setMenu(!nav.classList.contains("menu-open")));
+document.querySelectorAll("#nav-links a").forEach((a) => a.addEventListener("click", () => setMenu(false)));
+addEventListener("keydown", (e) => { if (e.key === "Escape") setMenu(false); });
+
 // ---------------------------------------------------------------------------
 // Tabela: rakamlar gerçek bir istasyon tabelası gibi tek tek döner
 // ---------------------------------------------------------------------------

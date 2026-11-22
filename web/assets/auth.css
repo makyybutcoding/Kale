@@ -33,7 +33,7 @@
 .auth-form .alert { margin-top: 20px; }
 .auth-box > .alert { margin-top: 22px; }
 .switch { text-align: center; margin-top: 28px; color: var(--text-2); font-size: 15px; }
-.switch a { color: var(--brand); font-weight: 650; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+.switch a { display: inline-block; padding: 10px 2px; color: var(--brand); font-weight: 650; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
 
 .code-help { display: flex; align-items: flex-start; gap: 9px; margin-top: 12px; font-size: 14px; color: var(--text-3); line-height: 1.45; }
 .code-help svg { width: 16px; height: 16px; flex: none; margin-top: 2px; }
