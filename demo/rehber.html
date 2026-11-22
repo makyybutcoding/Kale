@@ -1,0 +1,112 @@
+<title>Kale Test Sürümü</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  /* Rehber sayfası: Kale tasarım sisteminin (assets/style.css) token'larını kullanır. */
+  body { background: var(--bg); color: var(--text); }
+  .wrap { max-width: 860px; margin: 0 auto; padding-block: 40px 64px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .hero { margin-top: 40px; display: grid; gap: 14px; }
+  .hero h1 { font-size: clamp(30px, 5vw, 44px); letter-spacing: -0.03em; text-wrap: balance; }
+  .hero p { color: var(--text-2); font-size: 17px; max-width: 62ch; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+  h2 { font-size: 20px; margin: 44px 0 14px; letter-spacing: -0.02em; }
+  .paths { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .path { padding: 20px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .path h3 { font-size: 16px; }
+  .path ol { margin: 0; padding-left: 18px; color: var(--text-2); display: grid; gap: 6px; font-size: 14px; }
+  .path .btn { margin-top: auto; }
+  .cred { display: inline-flex; gap: 6px; flex-wrap: wrap; font-size: 13px; }
+  .cred code { font-family: var(--mono); background: var(--bg-2); border: 1px solid var(--border); padding: 2px 7px; border-radius: 7px; }
+  .checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .checks label { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); cursor: pointer; font-size: 14px; color: var(--text-2); }
+  .checks input { margin-top: 3px; accent-color: var(--brand); width: 16px; height: 16px; flex: none; }
+  .checks input:checked + span { color: var(--text-3); text-decoration: line-through; }
+  .notes { display: grid; gap: 10px; }
+  @media (max-width: 760px) { .paths, .checks { grid-template-columns: 1fr; } }
+</style>
+
+<div class="wrap">
+  <div class="top">
+    <span class="logo"><span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4 21V9l3-2V4h3v2h4V4h3v3l3 2v12h-6v-5a2 2 0 0 0-4 0v5H4Z"/></svg></span>Kale</span>
+    <span class="tag tag-warn">Test sürümü</span>
+  </div>
+
+  <section class="hero">
+    <h1>Kale'yi baştan sona deneyin</h1>
+    <p>Bu sürüm sunucusuz çalışır: Rust sunucusunun yerine tarayıcınızın içinde çalışan bir taklit var. Şifreleme, 6 haneli dönen şifre ve paneller gerçek sürümle aynı kodu kullanır. Girdiğiniz veriler yalnızca bu tarayıcıda kalır.</p>
+    <div class="actions">
+      <a class="btn btn-primary btn-lg" href="site.html">Siteyi aç</a>
+      <a class="btn btn-ghost btn-lg" href="giris.html">Giriş ekranı</a>
+    </div>
+  </section>
+
+  <h2>Üç yoldan biriyle başlayın</h2>
+  <div class="paths">
+    <article class="card path">
+      <h3>1 · Hızlı deneme</h3>
+      <ol>
+        <li>Giriş ekranını açın.</li>
+        <li>Sağ alttaki <b>DEMO</b> kutusunda <b>Örnek şirketi kur</b>'a basın.</li>
+        <li><b>Doldur</b>'a, sonra <b>Kanala gir</b>'e basın. Personel olarak içerdesiniz.</li>
+      </ol>
+      <a class="btn btn-primary" href="giris.html">Giriş ekranına git</a>
+    </article>
+    <article class="card path">
+      <h3>2 · Yönetici olarak</h3>
+      <ol>
+        <li>Önce 1. adımdaki örnek şirketi kurun.</li>
+        <li>Giriş ekranında <b>Yönetici</b> sekmesini seçin.</li>
+        <li>Canlı şifreyi, davet bağlantısını ve oturumları görün.</li>
+      </ol>
+      <span class="cred"><code>Claude</code><code>Kale-Demo-2026</code></span>
+      <a class="btn btn-ghost" href="giris.html#yonetici">Yönetici girişi</a>
+    </article>
+    <article class="card path">
+      <h3>3 · Kendi şirketiniz</h3>
+      <ol>
+        <li>Şirket hesabı açın (2 adım).</li>
+        <li>Duyuru, toplantı ve veri ekleyin.</li>
+        <li>Davet bağlantısını kopyalayın, çıkış yapın, bağlantıyı açıp personel olarak girin.</li>
+      </ol>
+      <a class="btn btn-ghost" href="kayit.html">Şirket hesabı aç</a>
+    </article>
+  </div>
+
+  <h2>Kontrol listesi</h2>
+  <div class="checks" id="checks">
+    <label><input type="checkbox" id="c1"><span>Tanıtım sayfası telefonda ve bilgisayarda düzgün görünüyor</span></label>
+    <label><input type="checkbox" id="c2"><span>Şirket hesabı açılıyor, yönetici paneline geçiliyor</span></label>
+    <label><input type="checkbox" id="c3"><span>6 haneli şifre ve geri sayım panelde görünüyor</span></label>
+    <label><input type="checkbox" id="c4"><span>Duyuru, toplantı ve veri eklenebiliyor ve siliniyor</span></label>
+    <label><input type="checkbox" id="c5"><span>Personel, şirket adı + 6 haneli şifreyle girebiliyor</span></label>
+    <label><input type="checkbox" id="c6"><span>Yanlış şifre reddediliyor, çok deneme engelleniyor</span></label>
+    <label><input type="checkbox" id="c7"><span>Personel duyuruyu açınca "okundu" sayısı artıyor</span></label>
+    <label><input type="checkbox" id="c8"><span>"Şimdi yenile" eski şifreyi geçersiz kılıyor</span></label>
+    <label><input type="checkbox" id="c9"><span>Davet bağlantısı olmadan içerikler kilitli kalıyor</span></label>
+    <label><input type="checkbox" id="c10"><span>Açık / koyu tema düğmesi çalışıyor</span></label>
+  </div>
+
+  <h2>Bilmeniz gerekenler</h2>
+  <div class="notes">
+    <div class="alert alert-brand"><div><b>Yönetici ve personel aynı tarayıcıda.</b> Rolleri değiştirmek için panelin sol altındaki çıkış düğmesini kullanın. Personelin şirket şifresi DEMO kutusunda görünür.</div></div>
+    <div class="alert"><div><b>Gerçek sürümde fark ne?</b> Veriler Rust sunucusunda şifreli tutulur, 6 haneli şifreyi C++ motoru üretir. Bu test sürümünde aynı hesaplar tarayıcıda yapılır.</div></div>
+    <div class="alert"><div><b>Baştan başlamak için</b> DEMO kutusundaki <b>Demoyu sıfırla</b> düğmesini kullanın.</div></div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    var boxes = document.querySelectorAll("#checks input");
+    var saved = {};
+    try { saved = JSON.parse(localStorage.getItem("kale.demo.checks") || "{}"); } catch (e) { saved = {}; }
+    boxes.forEach(function (b) {
+      b.checked = !!saved[b.id];
+      b.addEventListener("change", function () {
+        saved[b.id] = b.checked;
+        try { localStorage.setItem("kale.demo.checks", JSON.stringify(saved)); } catch (e) { /* yok */ }
+      });
+    });
+  })();
+</script>

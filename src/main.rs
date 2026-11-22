@@ -1,0 +1,740 @@
+//! Kale — şirket içi, uçtan uca şifreli iletişim platformu.
+//!
+//! Sunucu hiçbir zaman düz metin şirket verisi görmez: duyurular, toplantılar ve
+//! kayıtlar tarayıcıda AES-256-GCM ile şifrelenir, buraya yalnızca şifreli hâli
+//! gelir. Şifre çözme anahtarı sunucuya asla gönderilmez.
+
+mod db;
+mod otp;
+
+use std::{
+    collections::HashMap,
+    net::SocketAddr,
+    path::PathBuf,
+    sync::{Arc, Mutex},
+};
+
+use argon2::{
+    password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
+    Argon2,
+};
+use axum::{
+    extract::{ConnectInfo, Path, Query, State},
+    http::{header, HeaderMap, HeaderValue, StatusCode},
+    response::{IntoResponse, Response},
+    routing::{delete, get, post, put},
+    Json, Router,
+};
+use base64::{engine::general_purpose::STANDARD as B64, Engine};
+use rand::{rngs::OsRng, RngCore};
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use tower_http::{services::ServeDir, set_header::SetResponseHeaderLayer};
+
+const COOKIE: &str = "kale_sid";
+const STAFF_SESSION_SECS: u64 = 12 * 3600;
+const OWNER_SESSION_SECS: u64 = 7 * 24 * 3600;
+const TRIAL_SECS: u64 = 14 * 24 * 3600;
+const MAX_CT_LEN: usize = 512 * 1024;
+const KINDS: [&str; 3] = ["duyuru", "toplanti", "veri"];
+
+// ---------------------------------------------------------------------------
+// Durum ve hata tipi
+// ---------------------------------------------------------------------------
+
+#[derive(Clone)]
+struct AppState {
+    db: Arc<Mutex<Connection>>,
+    server_key: Arc<[u8; 32]>,
+    limiter: Arc<Mutex<Limiter>>,
+    secure_cookie: bool,
+}
+
+struct AppError(StatusCode, &'static str);
+
+impl IntoResponse for AppError {
+    fn into_response(self) -> Response {
+        (self.0, Json(json!({ "error": self.1 }))).into_response()
+    }
+}
+
+impl From<rusqlite::Error> for AppError {
+    fn from(e: rusqlite::Error) -> Self {
+        eprintln!("veritabanı hatası: {e}");
+        AppError(StatusCode::INTERNAL_SERVER_ERROR, "Sunucu hatası, lütfen tekrar deneyin.")
+    }
+}
+
+type ApiResult<T> = Result<T, AppError>;
+
+fn bad(msg: &'static str) -> AppError {
+    AppError(StatusCode::BAD_REQUEST, msg)
+}
+
+// ---------------------------------------------------------------------------
+// Kaba kuvvet koruması: başarısız denemeleri (IP+şirket) ve şirket bazında sınırla
+// ---------------------------------------------------------------------------
+
+#[derive(Default)]
+struct Limiter {
+    hits: HashMap<String, (u64, u32)>, // anahtar -> (pencere başlangıcı, sayaç)
+}
+
+const LIMIT_WINDOW: u64 = 300;
+const LIMIT_PER_IP: u32 = 6;
+const LIMIT_PER_COMPANY: u32 = 60;
+
+impl Limiter {
+    fn count(&mut self, key: &str) -> u32 {
+        let now = otp::now();
+        match self.hits.get(key) {
+            Some(&(start, n)) if now - start < LIMIT_WINDOW => n,
+            _ => 0,
+        }
+    }
+    fn fail(&mut self, key: &str) {
+        let now = otp::now();
+        let e = self.hits.entry(key.to_string()).or_insert((now, 0));
+        if now - e.0 >= LIMIT_WINDOW {
+            *e = (now, 0);
+        }
+        e.1 += 1;
+        if self.hits.len() > 100_000 {
+            self.hits.retain(|_, (s, _)| now - *s < LIMIT_WINDOW);
+        }
+    }
+    fn blocked(&mut self, ip: &str, company: &str) -> bool {
+        self.count(&format!("ip:{ip}:{company}")) >= LIMIT_PER_IP
+            || self.count(&format!("co:{company}")) >= LIMIT_PER_COMPANY
+    }
+    fn record_failure(&mut self, ip: &str, company: &str) {
+        self.fail(&format!("ip:{ip}:{company}"));
+        self.fail(&format!("co:{company}"));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Yardımcılar
+// ---------------------------------------------------------------------------
+
+fn name_key(name: &str) -> String {
+    name.trim().split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
+}
+
+fn random_bytes<const N: usize>() -> [u8; N] {
+    let mut b = [0u8; N];
+    OsRng.fill_bytes(&mut b);
+    b
+}
+
+fn hex(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+fn token_hash(state: &AppState, token: &str) -> String {
+    hex(&otp::hmac_sha256(state.server_key.as_slice(), token.as_bytes()))
+}
+
+fn b64_len_ok(s: &str, min: usize, max: usize) -> bool {
+    match B64.decode(s) {
+        Ok(v) => v.len() >= min && v.len() <= max,
+        Err(_) => false,
+    }
+}
+
+fn client_ip(headers: &HeaderMap, addr: &SocketAddr) -> String {
+    // Ters vekil arkasında çalışırken KALE_TRUST_PROXY=1 ile X-Forwarded-For kullanılır.
+    if std::env::var("KALE_TRUST_PROXY").as_deref() == Ok("1") {
+        if let Some(v) = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()) {
+            if let Some(first) = v.split(',').next() {
+                return first.trim().to_string();
+            }
+        }
+    }
+    addr.ip().to_string()
+}
+
+fn session_cookie(state: &AppState, token: &str, max_age: u64) -> HeaderValue {
+    let secure = if state.secure_cookie { "; Secure" } else { "" };
+    HeaderValue::from_str(&format!(
+        "{COOKIE}={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age={max_age}{secure}"
+    ))
+    .expect("geçerli çerez")
+}
+
+fn read_cookie(headers: &HeaderMap) -> Option<String> {
+    headers
+        .get_all(header::COOKIE)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .flat_map(|v| v.split(';'))
+        .filter_map(|kv| kv.trim().split_once('='))
+        .find(|(k, _)| *k == COOKIE)
+        .map(|(_, v)| v.to_string())
+}
+
+struct Session {
+    company_id: i64,
+    role: String,
+    display_name: String,
+}
+
+impl Session {
+    fn is_owner(&self) -> bool {
+        self.role == "owner"
+    }
+}
+
+fn require_session(state: &AppState, headers: &HeaderMap) -> ApiResult<Session> {
+    let unauth = AppError(StatusCode::UNAUTHORIZED, "Oturum bulunamadı veya süresi doldu.");
+    let token = read_cookie(headers).ok_or(AppError(unauth.0, unauth.1))?;
+    let hash = token_hash(state, &token);
+    let now = otp::now() as i64;
+    let conn = state.db.lock().unwrap();
+    let row = conn
+        .query_row(
+            "SELECT company_id, role, display_name FROM sessions WHERE token_hash = ?1 AND expires_at > ?2",
+            params![hash, now],
+            |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)),
+        )
+        .optional()?;
+    let (company_id, role, display_name) = row.ok_or(unauth)?;
+    conn.execute("UPDATE sessions SET last_seen = ?1 WHERE token_hash = ?2", params![now, hash])?;
+    Ok(Session { company_id, role, display_name })
+}
+
+fn require_owner(state: &AppState, headers: &HeaderMap) -> ApiResult<Session> {
+    let s = require_session(state, headers)?;
+    if !s.is_owner() {
+        return Err(AppError(StatusCode::FORBIDDEN, "Bu işlem yalnızca yöneticiye açıktır."));
+    }
+    Ok(s)
+}
+
+fn create_session(
+    state: &AppState,
+    company_id: i64,
+    role: &str,
+    display_name: &str,
+) -> ApiResult<(String, u64)> {
+    let token = hex(&random_bytes::<32>());
+    let hash = token_hash(state, &token);
+    let now = otp::now();
+    let ttl = if role == "owner" { OWNER_SESSION_SECS } else { STAFF_SESSION_SECS };
+    let conn = state.db.lock().unwrap();
+    conn.execute("DELETE FROM sessions WHERE expires_at <= ?1", params![now as i64])?;
+    conn.execute(
+        "INSERT INTO sessions (token_hash, company_id, role, display_name, created_at, last_seen, expires_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?5, ?6)",
+        params![hash, company_id, role, display_name, now as i64, (now + ttl) as i64],
+    )?;
+    Ok((token, ttl))
+}
+
+async fn argon_hash(secret: String) -> ApiResult<String> {
+    tokio::task::spawn_blocking(move || {
+        let salt = SaltString::generate(&mut OsRng);
+        Argon2::default().hash_password(secret.as_bytes(), &salt).map(|h| h.to_string())
+    })
+    .await
+    .map_err(|_| bad("İşlem başarısız."))?
+    .map_err(|_| bad("İşlem başarısız."))
+}
+
+async fn argon_verify(secret: String, stored: String) -> bool {
+    tokio::task::spawn_blocking(move || {
+        PasswordHash::new(&stored)
+            .map(|h| Argon2::default().verify_password(secret.as_bytes(), &h).is_ok())
+            .unwrap_or(false)
+    })
+    .await
+    .unwrap_or(false)
+}
+
+// ---------------------------------------------------------------------------
+// Şirket oluşturma ve giriş
+// ---------------------------------------------------------------------------
+
+#[derive(Deserialize)]
+struct CreateCompany {
+    name: String,
+    auth_key: String,   // base64, tarayıcıda PBKDF2 ile türetilir
+    kdf_salt: String,   // base64
+    wrapped_dk: String, // base64, AES-GCM ile sarılmış veri anahtarı
+    wrap_iv: String,    // base64
+    plan: String,
+    period: u64,
+}
+
+async fn create_company(
+    State(state): State<AppState>,
+    Json(req): Json<CreateCompany>,
+) -> ApiResult<Response> {
+    let name = req.name.trim().to_string();
+    let key = name_key(&name);
+    if key.chars().count() < 2 || key.chars().count() > 64 {
+        return Err(bad("Şirket adı 2–64 karakter olmalıdır."));
+    }
+    if !matches!(req.plan.as_str(), "aylik" | "yillik") {
+        return Err(bad("Geçersiz plan."));
+    }
+    if !matches!(req.period, 1800 | 3600) {
+        return Err(bad("Kod yenilenme süresi 30 veya 60 dakika olmalıdır."));
+    }
+    if !b64_len_ok(&req.auth_key, 32, 32)
+        || !b64_len_ok(&req.kdf_salt, 16, 64)
+        || !b64_len_ok(&req.wrapped_dk, 32, 128)
+        || !b64_len_ok(&req.wrap_iv, 12, 12)
+    {
+        return Err(bad("Şifreleme verileri geçersiz."));
+    }
+
+    {
+        let conn = state.db.lock().unwrap();
+        let exists: bool = conn
+            .query_row("SELECT 1 FROM companies WHERE name_key = ?1", params![key], |_| Ok(true))
+            .optional()?
+            .unwrap_or(false);
+        if exists {
+            return Err(AppError(StatusCode::CONFLICT, "Bu isimde bir şirket zaten kayıtlı."));
+        }
+    }
+
+    let auth_hash = argon_hash(req.auth_key).await?;
+    let otp_secret = random_bytes::<32>();
+    let now = otp::now();
+    let company_id = {
+        let conn = state.db.lock().unwrap();
+        let res = conn.execute(
+            "INSERT INTO companies (name, name_key, auth_hash, kdf_salt, wrapped_dk, wrap_iv, otp_secret, period, plan, created_at, trial_until)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+            params![
+                name, key, auth_hash, req.kdf_salt, req.wrapped_dk, req.wrap_iv,
+                otp_secret.to_vec(), req.period as i64, req.plan, now as i64, (now + TRIAL_SECS) as i64
+            ],
+        );
+        match res {
+            Ok(_) => conn.last_insert_rowid(),
+            Err(rusqlite::Error::SqliteFailure(e, _))
+                if e.code == rusqlite::ErrorCode::ConstraintViolation =>
+            {
+                return Err(AppError(StatusCode::CONFLICT, "Bu isimde bir şirket zaten kayıtlı."));
+            }
+            Err(e) => return Err(e.into()),
+        }
+    };
+
+    let (token, ttl) = create_session(&state, company_id, "owner", "Yönetim")?;
+    Ok((
+        [(header::SET_COOKIE, session_cookie(&state, &token, ttl))],
+        Json(json!({ "ok": true, "company": name })),
+    )
+        .into_response())
+}
+
+#[derive(Deserialize)]
+struct SaltQuery {
+    name: String,
+}
+
+/// Yönetici girişi için PBKDF2 tuzunu döndürür. Kayıtlı olmayan isimler için
+/// de deterministik sahte bir tuz döner; böylece hangi şirketlerin var olduğu
+/// bu uçtan anlaşılamaz.
+async fn company_salt(
+    State(state): State<AppState>,
+    Query(q): Query<SaltQuery>,
+) -> ApiResult<Json<Value>> {
+    let key = name_key(&q.name);
+    let conn = state.db.lock().unwrap();
+    let salt: Option<String> = conn
+        .query_row("SELECT kdf_salt FROM companies WHERE name_key = ?1", params![key], |r| r.get(0))
+        .optional()?;
+    let salt = salt.unwrap_or_else(|| {
+        let fake = otp::hmac_sha256(state.server_key.as_slice(), format!("salt:{key}").as_bytes());
+        B64.encode(&fake[..16])
+    });
+    Ok(Json(json!({ "kdf_salt": salt })))
+}
+
+#[derive(Deserialize)]
+struct OwnerLogin {
+    name: String,
+    auth_key: String,
+}
+
+async fn login_owner(
+    State(state): State<AppState>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    Json(req): Json<OwnerLogin>,
+) -> ApiResult<Response> {
+    let key = name_key(&req.name);
+    let ip = client_ip(&headers, &addr);
+    let fail = AppError(StatusCode::UNAUTHORIZED, "Şirket adı veya yönetici parolası hatalı.");
+    if state.limiter.lock().unwrap().blocked(&ip, &format!("owner:{key}")) {
+        return Err(AppError(StatusCode::TOO_MANY_REQUESTS, "Çok fazla deneme. Birkaç dakika sonra tekrar deneyin."));
+    }
+    let row = {
+        let conn = state.db.lock().unwrap();
+        conn.query_row(
+            "SELECT id, name, auth_hash, wrapped_dk, wrap_iv FROM companies WHERE name_key = ?1",
+            params![key],
+            |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, String>(4)?)),
+        )
+        .optional()?
+    };
+    let Some((id, name, auth_hash, wrapped_dk, wrap_iv)) = row else {
+        state.limiter.lock().unwrap().record_failure(&ip, &format!("owner:{key}"));
+        return Err(fail);
+    };
+    if !argon_verify(req.auth_key, auth_hash).await {
+        state.limiter.lock().unwrap().record_failure(&ip, &format!("owner:{key}"));
+        return Err(fail);
+    }
+    let (token, ttl) = create_session(&state, id, "owner", "Yönetim")?;
+    Ok((
+        [(header::SET_COOKIE, session_cookie(&state, &token, ttl))],
+        Json(json!({ "ok": true, "company": name, "wrapped_dk": wrapped_dk, "wrap_iv": wrap_iv })),
+    )
+        .into_response())
+}
+
+#[derive(Deserialize)]
+struct StaffLogin {
+    name: String,
+    code: String,
+    display_name: String,
+}
+
+async fn login_staff(
+    State(state): State<AppState>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    Json(req): Json<StaffLogin>,
+) -> ApiResult<Response> {
+    let key = name_key(&req.name);
+    let ip = client_ip(&headers, &addr);
+    let display: String = req.display_name.trim().chars().take(48).collect();
+    if display.chars().count() < 2 {
+        return Err(bad("Lütfen adınızı ve soyadınızı girin."));
+    }
+    let code_str: String = req.code.chars().filter(|c| !c.is_whitespace()).collect();
+    if code_str.len() != 6 || !code_str.chars().all(|c| c.is_ascii_digit()) {
+        return Err(bad("Şirket şifresi 6 haneli olmalıdır."));
+    }
+    let code: u32 = code_str.parse().map_err(|_| bad("Şirket şifresi 6 haneli olmalıdır."))?;
+
+    if state.limiter.lock().unwrap().blocked(&ip, &key) {
+        return Err(AppError(StatusCode::TOO_MANY_REQUESTS, "Çok fazla hatalı deneme. Birkaç dakika sonra tekrar deneyin."));
+    }
+    let row = {
+        let conn = state.db.lock().unwrap();
+        conn.query_row(
+            "SELECT id, name, otp_secret, period FROM companies WHERE name_key = ?1",
+            params![key],
+            |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, Vec<u8>>(2)?, r.get::<_, i64>(3)?)),
+        )
+        .optional()?
+    };
+    let ok = match &row {
+        Some((_, _, secret, period)) => otp::verify(secret, *period as u64, code),
+        None => false,
+    };
+    if !ok {
+        state.limiter.lock().unwrap().record_failure(&ip, &key);
+        return Err(AppError(StatusCode::UNAUTHORIZED, "Şirket adı veya şirket şifresi hatalı."));
+    }
+    let (id, name, _, _) = row.unwrap();
+    let (token, ttl) = create_session(&state, id, "staff", &display)?;
+    Ok((
+        [(header::SET_COOKIE, session_cookie(&state, &token, ttl))],
+        Json(json!({ "ok": true, "company": name })),
+    )
+        .into_response())
+}
+
+async fn logout(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Response> {
+    if let Some(token) = read_cookie(&headers) {
+        let hash = token_hash(&state, &token);
+        state.db.lock().unwrap().execute("DELETE FROM sessions WHERE token_hash = ?1", params![hash])?;
+    }
+    Ok(([(header::SET_COOKIE, session_cookie(&state, "", 0))], Json(json!({ "ok": true }))).into_response())
+}
+
+async fn me(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<Value>> {
+    let s = require_session(&state, &headers)?;
+    let conn = state.db.lock().unwrap();
+    let (name, period, plan, trial_until): (String, i64, String, i64) = conn.query_row(
+        "SELECT name, period, plan, trial_until FROM companies WHERE id = ?1",
+        params![s.company_id],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+    )?;
+    let mut v = json!({
+        "role": s.role,
+        "display_name": s.display_name,
+        "company": name,
+        "period": period,
+    });
+    if s.is_owner() {
+        v["plan"] = json!(plan);
+        v["trial_until"] = json!(trial_until);
+    }
+    Ok(Json(v))
+}
+
+// ---------------------------------------------------------------------------
+// Yönetici: kod, ayarlar, oturumlar
+// ---------------------------------------------------------------------------
+
+async fn current_code(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<Value>> {
+    let s = require_owner(&state, &headers)?;
+    let conn = state.db.lock().unwrap();
+    let (secret, period): (Vec<u8>, i64) = conn.query_row(
+        "SELECT otp_secret, period FROM companies WHERE id = ?1",
+        params![s.company_id],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
+    let period = period as u64;
+    Ok(Json(json!({
+        "code": format!("{:06}", otp::current_code(&secret, period)),
+        "period": period,
+        "remaining": otp::seconds_remaining(period),
+    })))
+}
+
+#[derive(Deserialize)]
+struct Settings {
+    period: Option<u64>,
+    rotate_secret: Option<bool>,
+}
+
+async fn update_settings(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<Settings>,
+) -> ApiResult<Json<Value>> {
+    let s = require_owner(&state, &headers)?;
+    let conn = state.db.lock().unwrap();
+    if let Some(p) = req.period {
+        if !matches!(p, 1800 | 3600) {
+            return Err(bad("Kod yenilenme süresi 30 veya 60 dakika olmalıdır."));
+        }
+        conn.execute("UPDATE companies SET period = ?1 WHERE id = ?2", params![p as i64, s.company_id])?;
+    }
+    if req.rotate_secret == Some(true) {
+        // Kod sırrını yenile: o anki kod derhal geçersiz olur.
+        conn.execute(
+            "UPDATE companies SET otp_secret = ?1 WHERE id = ?2",
+            params![random_bytes::<32>().to_vec(), s.company_id],
+        )?;
+    }
+    Ok(Json(json!({ "ok": true })))
+}
+
+async fn list_sessions(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<Value>> {
+    let s = require_owner(&state, &headers)?;
+    let conn = state.db.lock().unwrap();
+    let mut stmt = conn.prepare(
+        "SELECT display_name, created_at, last_seen FROM sessions
+         WHERE company_id = ?1 AND role = 'staff' AND expires_at > ?2 ORDER BY last_seen DESC",
+    )?;
+    let rows = stmt
+        .query_map(params![s.company_id, otp::now() as i64], |r| {
+            Ok(json!({ "display_name": r.get::<_, String>(0)?, "created_at": r.get::<_, i64>(1)?, "last_seen": r.get::<_, i64>(2)? }))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(Json(json!({ "sessions": rows })))
+}
+
+async fn revoke_sessions(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<Value>> {
+    let s = require_owner(&state, &headers)?;
+    let n = state.db.lock().unwrap().execute(
+        "DELETE FROM sessions WHERE company_id = ?1 AND role = 'staff'",
+        params![s.company_id],
+    )?;
+    Ok(Json(json!({ "ok": true, "revoked": n })))
+}
+
+// ---------------------------------------------------------------------------
+// Şifreli içerik (duyuru / toplantı / veri)
+// ---------------------------------------------------------------------------
+
+#[derive(Deserialize)]
+struct ItemsQuery {
+    kind: Option<String>,
+}
+
+async fn list_items(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(q): Query<ItemsQuery>,
+) -> ApiResult<Json<Value>> {
+    let s = require_session(&state, &headers)?;
+    let reader = name_key(&s.display_name);
+    let conn = state.db.lock().unwrap();
+    let mut stmt = conn.prepare(
+        "SELECT i.id, i.kind, i.iv, i.ct, i.author, i.created_at,
+                (SELECT COUNT(*) FROM acks a WHERE a.item_id = i.id),
+                EXISTS(SELECT 1 FROM acks a WHERE a.item_id = i.id AND a.reader = ?3)
+         FROM items i
+         WHERE i.company_id = ?1 AND (?2 IS NULL OR i.kind = ?2)
+         ORDER BY i.created_at DESC LIMIT 500",
+    )?;
+    let rows = stmt
+        .query_map(params![s.company_id, q.kind, reader], |r| {
+            Ok(json!({
+                "id": r.get::<_, i64>(0)?,
+                "kind": r.get::<_, String>(1)?,
+                "iv": r.get::<_, String>(2)?,
+                "ct": r.get::<_, String>(3)?,
+                "author": r.get::<_, String>(4)?,
+                "created_at": r.get::<_, i64>(5)?,
+                "reads": r.get::<_, i64>(6)?,
+                "read_by_me": r.get::<_, bool>(7)?,
+            }))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(Json(json!({ "items": rows })))
+}
+
+#[derive(Deserialize)]
+struct NewItem {
+    kind: String,
+    iv: String,
+    ct: String,
+}
+
+async fn create_item(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<NewItem>,
+) -> ApiResult<Json<Value>> {
+    let s = require_owner(&state, &headers)?;
+    if !KINDS.contains(&req.kind.as_str()) {
+        return Err(bad("Geçersiz içerik türü."));
+    }
+    if !b64_len_ok(&req.iv, 12, 12) || req.ct.len() > MAX_CT_LEN || !b64_len_ok(&req.ct, 17, MAX_CT_LEN) {
+        return Err(bad("Şifreli içerik geçersiz veya çok büyük."));
+    }
+    let conn = state.db.lock().unwrap();
+    conn.execute(
+        "INSERT INTO items (company_id, kind, iv, ct, author, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![s.company_id, req.kind, req.iv, req.ct, s.display_name, otp::now() as i64],
+    )?;
+    Ok(Json(json!({ "ok": true, "id": conn.last_insert_rowid() })))
+}
+
+async fn delete_item(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> ApiResult<Json<Value>> {
+    let s = require_owner(&state, &headers)?;
+    let n = state.db.lock().unwrap().execute(
+        "DELETE FROM items WHERE id = ?1 AND company_id = ?2",
+        params![id, s.company_id],
+    )?;
+    if n == 0 {
+        return Err(AppError(StatusCode::NOT_FOUND, "İçerik bulunamadı."));
+    }
+    Ok(Json(json!({ "ok": true })))
+}
+
+async fn ack_item(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> ApiResult<Json<Value>> {
+    let s = require_session(&state, &headers)?;
+    let conn = state.db.lock().unwrap();
+    let owned: bool = conn
+        .query_row("SELECT 1 FROM items WHERE id = ?1 AND company_id = ?2", params![id, s.company_id], |_| Ok(true))
+        .optional()?
+        .unwrap_or(false);
+    if !owned {
+        return Err(AppError(StatusCode::NOT_FOUND, "İçerik bulunamadı."));
+    }
+    if !s.is_owner() {
+        conn.execute(
+            "INSERT OR IGNORE INTO acks (item_id, reader) VALUES (?1, ?2)",
+            params![id, name_key(&s.display_name)],
+        )?;
+    }
+    Ok(Json(json!({ "ok": true })))
+}
+
+// ---------------------------------------------------------------------------
+// Başlatma
+// ---------------------------------------------------------------------------
+
+fn load_server_key(dir: &PathBuf) -> [u8; 32] {
+    let path = dir.join("server.key");
+    if let Ok(bytes) = std::fs::read(&path) {
+        if bytes.len() == 32 {
+            let mut k = [0u8; 32];
+            k.copy_from_slice(&bytes);
+            return k;
+        }
+    }
+    let k = random_bytes::<32>();
+    std::fs::write(&path, k).expect("sunucu anahtarı yazılamadı");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+    }
+    k
+}
+
+#[tokio::main]
+async fn main() {
+    let data_dir = PathBuf::from(std::env::var("KALE_DATA").unwrap_or_else(|_| "data".into()));
+    std::fs::create_dir_all(&data_dir).expect("veri klasörü oluşturulamadı");
+    let web_dir = std::env::var("KALE_WEB").unwrap_or_else(|_| "web".into());
+    let port: u16 = std::env::var("PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(8080);
+
+    let conn = db::open(data_dir.join("kale.db").to_str().unwrap()).expect("veritabanı açılamadı");
+    let state = AppState {
+        db: Arc::new(Mutex::new(conn)),
+        server_key: Arc::new(load_server_key(&data_dir)),
+        limiter: Arc::new(Mutex::new(Limiter::default())),
+        secure_cookie: std::env::var("KALE_SECURE").as_deref() == Ok("1"),
+    };
+
+    let api = Router::new()
+        .route("/companies", post(create_company))
+        .route("/companies/salt", get(company_salt))
+        .route("/login/owner", post(login_owner))
+        .route("/login/staff", post(login_staff))
+        .route("/logout", post(logout))
+        .route("/me", get(me))
+        .route("/code", get(current_code))
+        .route("/settings", put(update_settings))
+        .route("/sessions", get(list_sessions))
+        .route("/sessions/revoke", post(revoke_sessions))
+        .route("/items", get(list_items).post(create_item))
+        .route("/items/{id}", delete(delete_item))
+        .route("/items/{id}/ack", post(ack_item))
+        .layer(SetResponseHeaderLayer::overriding(header::CACHE_CONTROL, HeaderValue::from_static("no-store")));
+
+    let csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; \
+               connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; \
+               frame-ancestors 'none'; form-action 'self'";
+
+    let app = Router::new()
+        .nest("/api", api)
+        .fallback_service(ServeDir::new(&web_dir).append_index_html_on_directories(true))
+        .layer(SetResponseHeaderLayer::overriding(header::CONTENT_SECURITY_POLICY, HeaderValue::from_static(csp)))
+        .layer(SetResponseHeaderLayer::overriding(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff")))
+        .layer(SetResponseHeaderLayer::overriding(header::REFERRER_POLICY, HeaderValue::from_static("no-referrer")))
+        .layer(SetResponseHeaderLayer::overriding(header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY")))
+        .with_state(state);
+
+    let addr = SocketAddr::from(([0, 0, 0, 0], port));
+    println!("Kale çalışıyor → http://localhost:{port}");
+    let listener = tokio::net::TcpListener::bind(addr).await.expect("port açılamadı");
+    axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
+        .await
+        .unwrap();
+}

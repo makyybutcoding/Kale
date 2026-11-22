@@ -1,0 +1,25 @@
+[package]
+name = "kale"
+version = "0.1.0"
+edition = "2021"
+description = "Kale — şirket içi, uçtan uca şifreli iletişim platformu"
+license-file = "LICENSE"
+publish = false
+
+[dependencies]
+axum = "0.8"
+tokio = { version = "1", features = ["full"] }
+tower-http = { version = "0.6", features = ["fs", "set-header"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.32", features = ["bundled"] }
+argon2 = "0.5"
+rand = "0.8"
+base64 = "0.22"
+
+[build-dependencies]
+cc = "1"
+
+[profile.release]
+lto = true
+codegen-units = 1

@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Kale — Şirketinizin kapalı kanalı</title>
+  <meta name="description" content="Duyurular, toplantılar ve şirket verileri; uçtan uca şifreli, sadece şirketinizin içinde. Personel, her 30 dakikada yenilenen 6 haneli şirket şifresiyle girer.">
+  <meta name="theme-color" content="#eceee8">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fonts/bricolage-grotesque-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/landing.css">
+  <script type="module" src="assets/landing.js"></script>
+</head>
+<body>
+
+<header class="nav" id="nav">
+  <div class="container nav-inner">
+    <a href="./" class="logo" aria-label="Kale ana sayfa"><span class="logo-mark" data-icon="logo"></span>kale</a>
+    <nav class="nav-links" aria-label="Ana menü">
+      <a href="#nasil">Nasıl çalışır</a>
+      <a href="#paneller">Paneller</a>
+      <a href="#guvenlik">Güvenlik</a>
+      <a href="#fiyat">Fiyat</a>
+      <a href="#sss">Sorular</a>
+    </nav>
+    <div class="nav-actions">
+      <button class="icon-btn" data-theme-toggle type="button"></button>
+      <a href="giris.html" class="btn btn-ghost btn-sm nav-login">Giriş</a>
+      <a href="kayit.html" class="btn btn-primary btn-sm">Hesap aç</a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- ============ GİRİŞ ============ -->
+  <section class="hero">
+    <div class="container hero-grid">
+      <div class="hero-copy">
+        <span class="eyebrow">Şirket içi kapalı kanal</span>
+        <h1>Şirketin konuşmaları <span class="scribble">şirkette<svg viewBox="0 0 300 24" preserveAspectRatio="none" aria-hidden="true"><path d="M4 16 C 60 6, 120 4, 180 10 S 270 20, 296 8" /></svg></span> kalsın.</h1>
+        <p class="lead">Duyurular, toplantılar ve şirket bilgileri tek bir kapalı kanalda. Personeliniz, yarım saatte bir değişen 6 haneli şirket şifresiyle girer. Yazdıklarınız cihazınızda şifrelenir; biz dahil kimse okuyamaz.</p>
+        <div class="hero-cta">
+          <a href="kayit.html" class="btn btn-primary btn-lg">14 gün ücretsiz dene</a>
+          <a href="giris.html" class="btn btn-ghost btn-lg"><span data-icon="key"></span>Personel girişi</a>
+        </div>
+        <p class="hero-note">Kart bilgisi istemiyoruz · Aylık <b>₺49</b> · Sınırsız personel</p>
+      </div>
+
+      <div class="hero-stage" id="stage">
+        <div class="board" id="board" aria-label="Örnek şirket şifresi tabelası">
+          <i class="screw tl"></i><i class="screw tr"></i><i class="screw bl"></i><i class="screw br"></i>
+          <div class="board-head">
+            <span>CLAUDE A.Ş.</span>
+            <span class="live"><span class="dot"></span>ŞİRKET ŞİFRESİ</span>
+          </div>
+          <div class="flaps" id="flaps"></div>
+          <div class="board-foot">
+            <span>YENİLENMESİNE</span>
+            <span class="bars" id="bars"></span>
+            <span class="mono" id="countdown">28:14</span>
+          </div>
+        </div>
+        <div class="note-card">
+          <span class="pin" aria-hidden="true"></span>
+          <small>Duyuru · az önce</small>
+          <b>Cuma 14:00'te genel toplantı</b>
+          <span>Büyük salon. Çeyrek sonuçlarını konuşacağız.</span>
+        </div>
+        <div class="seal" aria-hidden="true">
+          <svg viewBox="0 0 120 120"><defs><path id="c" d="M60 60 m-44 0 a44 44 0 1 1 88 0 a44 44 0 1 1 -88 0"/></defs>
+            <text><textPath href="#c">UÇTAN UCA ŞİFRELİ · AES-256 · UÇTAN UCA ŞİFRELİ · </textPath></text>
+          </svg>
+          <span data-icon="lock"></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Akan şifreli bant -->
+  <div class="ticker" aria-hidden="true">
+    <div class="ticker-track" id="ticker"></div>
+  </div>
+
+  <!-- ============ NASIL ÇALIŞIR ============ -->
+  <section class="section" id="nasil">
+    <div class="container split">
+      <div class="split-head reveal">
+        <span class="eyebrow">Nasıl çalışır</span>
+        <h2>Kurulum yok. Üç adım, iki dakika.</h2>
+        <p class="muted">Uygulama indirmek yok, BT ekibi gerekmez. Tarayıcıdan açarsınız, personelinizi bir kez davet edersiniz, gerisi kendiliğinden işler.</p>
+      </div>
+      <ol class="steps">
+        <li class="reveal">
+          <span class="num">1</span>
+          <div>
+            <h3>Şirket hesabını açın</h3>
+            <p>Şirket adınızı ve bir yönetici parolası belirleyin. Şifreleme anahtarınız o anda, sizin bilgisayarınızda üretilir.</p>
+          </div>
+        </li>
+        <li class="reveal">
+          <span class="num">2</span>
+          <div>
+            <h3>Personeli bir kez davet edin</h3>
+            <p>Panelinizdeki davet bağlantısını WhatsApp'tan, e-postadan, nasıl isterseniz paylaşın. Her cihazda bir kez açılması yeter.</p>
+          </div>
+        </li>
+        <li class="reveal">
+          <span class="num">3</span>
+          <div>
+            <h3>Her gün şirket şifresiyle girilsin</h3>
+            <p>Şifre 30 ya da 60 dakikada bir kendiliğinden değişir. Ofisteki ekrana yansıtın, sabah toplantısında söyleyin; personel o şifreyle kanala girer.</p>
+            <div class="login-sample"><span>Şirket adı</span><b>Claude</b><span>Şirket şifresi</span><b class="mono">187 018</b></div>
+          </div>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- ============ PANELLER ============ -->
+  <section class="section panels-sec" id="paneller">
+    <div class="container">
+      <div class="panels-head reveal">
+        <div>
+          <span class="eyebrow">Paneller</span>
+          <h2>Her şeyin kendi yeri var.</h2>
+        </div>
+        <p class="muted">Duyurular duyurularda, toplantılar takvimde, bilgiler arşivde. Personeliniz neyi nerede bulacağını bilir; siz de kimin okuduğunu görürsünüz.</p>
+      </div>
+
+      <div class="showcase reveal">
+        <div class="tabs" role="tablist" aria-label="Panel önizlemesi">
+          <button role="tab" aria-selected="true" data-demo="duyuru"><span data-icon="megaphone"></span>Duyurular</button>
+          <button role="tab" aria-selected="false" data-demo="toplanti"><span data-icon="calendar"></span>Toplantılar</button>
+          <button role="tab" aria-selected="false" data-demo="veri"><span data-icon="database"></span>Şirket verileri</button>
+        </div>
+        <div class="window">
+          <div class="window-bar"><i></i><i></i><i></i><span>kale · Claude A.Ş.</span></div>
+          <div class="window-body" id="demo-body"></div>
+        </div>
+      </div>
+
+      <div class="mini-features">
+        <div class="reveal"><span data-icon="eye"></span><b>Okundu bilgisi</b><p>Her duyurunun kaç kişiye ulaştığını görün.</p></div>
+        <div class="reveal"><span data-icon="refresh"></span><b>Kendiliğinden değişen şifre</b><p>Sızan eski şifre kısa sürede işe yaramaz.</p></div>
+        <div class="reveal"><span data-icon="users"></span><b>Tek tıkla kapatma</b><p>Kanaldaki herkesi anında çıkarın.</p></div>
+        <div class="reveal"><span data-icon="search"></span><b>Aranabilir arşiv</b><p>Prosedürler ve rehber hep elinizin altında.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ GÜVENLİK ============ -->
+  <section class="section security" id="guvenlik">
+    <div class="container sec-grid">
+      <div class="reveal">
+        <span class="eyebrow">Güvenlik</span>
+        <h2>Biz de okuyamıyoruz. Bilerek.</h2>
+        <p class="muted sec-lead">Yazdığınız her şey, sunucumuza gitmeden önce kendi cihazınızda kilitlenir. Anahtarı yalnızca siz ve personeliniz taşırsınız. Sunucumuzda duran şey, yandaki karmaşadan ibarettir.</p>
+        <ul class="facts">
+          <li><span data-icon="lock"></span><div><b>AES-256 uçtan uca şifreleme</b>Bankaların kullandığı standart; anahtar şirketinizde kalır.</div></li>
+          <li><span data-icon="key"></span><div><b>Parolanız bize hiç gelmez</b>Cihazınızda işlenir; biz yalnızca ondan türetilmiş bir izi saklarız.</div></li>
+          <li><span data-icon="eyeOff"></span><div><b>Reklam ve takip yok</b>Analitik, harici font ya da üçüncü taraf betik kullanmıyoruz.</div></li>
+          <li><span data-icon="shield"></span><div><b>Tahmin denemesine karşı korumalı</b>Hatalı denemeler sınırlanır, şifre sürekli değişir.</div></li>
+        </ul>
+      </div>
+      <div class="lens reveal">
+        <div class="lens-switch" role="tablist" aria-label="Görünüm">
+          <button role="tab" aria-selected="true" data-lens="staff">Personelin gördüğü</button>
+          <button role="tab" aria-selected="false" data-lens="server">Sunucunun gördüğü</button>
+        </div>
+        <article class="lens-card" id="lens-card">
+          <div class="lens-meta"><span class="tag tag-warn">Önemli</span><span class="subtle mono">09:41</span></div>
+          <h3 data-scramble>Yeni izin politikası yürürlükte</h3>
+          <p data-scramble>Yıllık izin talepleri artık en az 7 gün önceden yöneticinize iletilmeli. Ayrıntılar Şirket verileri bölümünde.</p>
+          <div class="lens-foot" data-scramble>Yönetim · 18 kişi okudu</div>
+        </article>
+        <p class="lens-cap" id="lens-cap">Personelin telefonunda, davet anahtarıyla çözülmüş hâli.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ FİYAT ============ -->
+  <section class="section" id="fiyat">
+    <div class="container">
+      <div class="price-head reveal">
+        <span class="eyebrow">Fiyat</span>
+        <h2>Bir çay ocağı hesabı kadar.</h2>
+        <p class="muted">Personel başına ücret yok. Tek fiyat, sınırsız personel, ilk 14 gün ücretsiz.</p>
+      </div>
+      <div class="prices">
+        <article class="price reveal">
+          <h3>Aylık</h3>
+          <div class="amount"><b>₺49</b><span>/ ay</span></div>
+          <p class="per">İstediğiniz ay bırakın.</p>
+          <ul>
+            <li data-icon="check">Sınırsız personel</li>
+            <li data-icon="check">Duyurular, toplantılar, şirket verileri</li>
+            <li data-icon="check">30 / 60 dakikada değişen şirket şifresi</li>
+            <li data-icon="check">Uçtan uca şifreleme</li>
+          </ul>
+          <a href="kayit.html?plan=aylik" class="btn btn-lg btn-block">Aylık başla</a>
+        </article>
+        <article class="price featured reveal">
+          <span class="stamp" aria-hidden="true">En çok<br>tercih edilen</span>
+          <h3>Yıllık</h3>
+          <div class="amount"><b>₺399</b><span>/ yıl</span></div>
+          <p class="per">Ayda ₺33,25'e geliyor. Aylığa göre yılda ₺189 daha az.</p>
+          <ul>
+            <li data-icon="check">Aylık plandaki her şey</li>
+            <li data-icon="check">Yaklaşık 4 ay bedava</li>
+            <li data-icon="check">Gelecek tüm özellikler dahil</li>
+            <li data-icon="check">Yılda bir ödeme, sonra unutun</li>
+          </ul>
+          <a href="kayit.html?plan=yillik" class="btn btn-primary btn-lg btn-block">Yıllık başla</a>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SORULAR ============ -->
+  <section class="section" id="sss">
+    <div class="container split">
+      <div class="split-head reveal">
+        <span class="eyebrow">Sorular</span>
+        <h2>Aklınıza takılanlar</h2>
+        <p class="muted">Burada olmayan bir sorunuz varsa yazın, bir insan cevap verir.</p>
+      </div>
+      <div class="faq reveal">
+        <details open>
+          <summary>Verilerimiz gerçekten size ulaşmıyor mu?</summary>
+          <div class="ans">İçerik sizin cihazınızda şifrelenir; sunucumuza yalnızca okunamaz hâli gelir. Çözme anahtarı davet bağlantısının "#" işaretinden sonraki kısmında durur ve tarayıcılar bu kısmı hiçbir zaman sunucuya göndermez. Bizim gördüğümüz tek şey şirket adınız, planınız ve anlamsız şifreli veridir.</div>
+        </details>
+        <details>
+          <summary>6 haneli şirket şifresi nasıl değişiyor?</summary>
+          <div class="ans">Her şirketin gizli bir anahtarı var; şifre bu anahtardan ve o anki saatten hesaplanır. 30 ya da 60 dakikayı siz seçersiniz. Şifre değişince içerideki personel dışarı atılmaz; sadece yeni girişler yeni şifreyi ister.</div>
+        </details>
+        <details>
+          <summary>Personel yeni telefonundan girerse?</summary>
+          <div class="ans">Şirket şifresiyle girebilir, ama içerikleri okuyabilmesi için davet bağlantısını o telefonda bir kez açması gerekir. Böylece şifreyi bir yerden duyan yabancı biri bile içeriği okuyamaz.</div>
+        </details>
+        <details>
+          <summary>Yönetici parolamı unutursam?</summary>
+          <div class="ans">Parolanız şifreleme anahtarını koruduğu için onu biz de sıfırlayamayız. Verilerinizin gerçekten size ait olmasının bedeli bu. Parolanızı bir parola yöneticisinde saklamanızı öneririz.</div>
+        </details>
+        <details>
+          <summary>Kaç kişi kullanabilir?</summary>
+          <div class="ans">Sınırsız. Ücret şirket başına; ister 5 kişi olun ister 500.</div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SON ÇAĞRI ============ -->
+  <section class="container">
+    <div class="cta tile-bg reveal">
+      <div>
+        <h2>Kanalınız iki dakikada hazır.</h2>
+        <p>14 gün ücretsiz. Kart bilgisi yok, taahhüt yok.</p>
+      </div>
+      <div class="cta-actions">
+        <a href="kayit.html" class="btn btn-lg cta-btn">Şirket hesabı aç</a>
+        <a href="giris.html" class="btn btn-lg btn-ghost cta-ghost">Zaten hesabım var</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="container footer-grid">
+    <div>
+      <a href="./" class="logo"><span class="logo-mark" data-icon="logo"></span>kale</a>
+      <p class="muted footer-tag">Şirket içi iletişim için kapalı, uçtan uca şifreli kanal.</p>
+    </div>
+    <div>
+      <h5>Ürün</h5>
+      <ul><li><a href="#paneller">Paneller</a></li><li><a href="#guvenlik">Güvenlik</a></li><li><a href="#fiyat">Fiyat</a></li></ul>
+    </div>
+    <div>
+      <h5>Hesap</h5>
+      <ul><li><a href="kayit.html">Hesap aç</a></li><li><a href="giris.html">Personel girişi</a></li><li><a href="giris.html#yonetici">Yönetici girişi</a></li></ul>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <span>© <span id="year">2026</span> Kale. Tüm hakları saklıdır.</span>
+    <span>Çerez yalnızca oturum için kullanılır.</span>
+  </div>
+</footer>
+
+</body>
+</html>

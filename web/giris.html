@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Giriş — Kale</title>
+  <meta name="theme-color" content="#eceee8">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/auth.css">
+  <script type="module" src="assets/giris.js"></script>
+</head>
+<body>
+<div class="auth">
+  <aside class="auth-side">
+    <a href="./" class="logo"><span class="logo-mark" data-icon="logo"></span>kale</a>
+    <div class="side-body">
+      <h2>Şirket kanalınıza hoş geldiniz.</h2>
+      <p>Yöneticinizin paylaştığı 6 haneli şirket şifresiyle giriş yapın. Şifre her 30–60 dakikada bir yenilenir.</p>
+      <ul class="side-list">
+        <li data-icon="lock">İçerikler cihazınızda çözülür; sunucu okuyamaz.</li>
+        <li data-icon="refresh">Kod yenilense bile oturumunuz açık kalır.</li>
+        <li data-icon="shield">Hatalı denemeler otomatik olarak sınırlanır.</li>
+      </ul>
+    </div>
+    <div class="side-foot">Uçtan uca şifreli · Takip yok</div>
+  </aside>
+
+  <main class="auth-main">
+    <div class="auth-top">
+      <a href="./" class="logo"><span class="logo-mark" data-icon="logo"></span>kale</a>
+      <button class="icon-btn" data-theme-toggle type="button"></button>
+    </div>
+
+    <div class="auth-box">
+      <h1 id="title">Şirket kanalına giriş</h1>
+      <p id="subtitle">Şirket adını ve yöneticinizden aldığınız şifreyi girin.</p>
+
+      <div class="alert alert-accent" id="invite-banner" hidden>
+        <span data-icon="key"></span>
+        <div><b>Davet anahtarı bu cihaza kaydedildi.</b><br><span id="invite-fp" class="mono"></span> — şimdi şirket şifresiyle giriş yapın.</div>
+      </div>
+
+      <div class="auth-form">
+        <div class="segmented" role="tablist" aria-label="Giriş türü">
+          <button type="button" role="tab" aria-selected="true" data-tab="staff">Personel</button>
+          <button type="button" role="tab" aria-selected="false" data-tab="owner">Yönetici</button>
+        </div>
+
+        <!-- Personel -->
+        <form id="staff-form" novalidate>
+          <div class="field">
+            <label class="label" for="s-company">Şirket adı</label>
+            <input class="input" id="s-company" autocomplete="organization" placeholder="ör. Claude" required>
+          </div>
+          <div class="field">
+            <label class="label" for="s-name">Adınız soyadınız</label>
+            <input class="input" id="s-name" autocomplete="name" placeholder="ör. Ayşe Yılmaz" required>
+          </div>
+          <div class="field">
+            <span class="label" id="otp-label">Şirket şifresi <span class="subtle">6 hane</span></span>
+            <div class="otp" id="otp" role="group" aria-labelledby="otp-label">
+              <input inputmode="numeric" maxlength="1" autocomplete="one-time-code" aria-label="1. hane">
+              <input inputmode="numeric" maxlength="1" aria-label="2. hane">
+              <input inputmode="numeric" maxlength="1" aria-label="3. hane">
+              <input inputmode="numeric" maxlength="1" aria-label="4. hane">
+              <input inputmode="numeric" maxlength="1" aria-label="5. hane">
+              <input inputmode="numeric" maxlength="1" aria-label="6. hane">
+            </div>
+            <div class="code-help"><span data-icon="clock"></span>Şifre yöneticinizin panelinde görünür ve düzenli olarak yenilenir.</div>
+          </div>
+          <div class="alert alert-danger" id="staff-error" role="alert" hidden></div>
+          <button class="btn btn-primary btn-lg btn-block" type="submit">Kanala gir <span data-icon="arrow"></span></button>
+        </form>
+
+        <!-- Yönetici -->
+        <form id="owner-form" novalidate hidden>
+          <div class="field">
+            <label class="label" for="o-company">Şirket adı</label>
+            <input class="input" id="o-company" autocomplete="organization" placeholder="ör. Claude" required>
+          </div>
+          <div class="field">
+            <label class="label" for="o-pass">Yönetici parolası</label>
+            <div class="input-wrap">
+              <input class="input" id="o-pass" type="password" autocomplete="current-password" required>
+              <button class="icon-btn" type="button" data-reveal="o-pass" aria-label="Parolayı göster"></button>
+            </div>
+          </div>
+          <div class="alert alert-danger" id="owner-error" role="alert" hidden></div>
+          <button class="btn btn-primary btn-lg btn-block" type="submit">Yönetim paneline gir <span data-icon="arrow"></span></button>
+        </form>
+
+        <div class="alert alert-warn" id="no-crypto" hidden>
+          <span data-icon="alert"></span>
+          <div>Bu tarayıcı güvenli şifrelemeyi desteklemiyor ya da sayfa HTTPS üzerinden açılmamış. Lütfen güncel bir tarayıcı ve HTTPS bağlantısı kullanın.</div>
+        </div>
+
+        <p class="switch">Şirketiniz henüz Kale'de değil mi? <a href="kayit.html">Şirket hesabı açın</a></p>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

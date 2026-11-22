@@ -1,0 +1,683 @@
+import { api, hydrateIcons, bindThemeButtons, icon, esc, toast, copyText, setBusy, timeAgo } from "./common.js";
+import {
+  cryptoAvailable, loadDk, saveDk, forgetDk, fingerprint, inviteLink, parseInvite, encryptItem, decryptItem,
+} from "./crypto.js";
+
+hydrateIcons();
+bindThemeButtons();
+
+const $ = (id) => document.getElementById(id);
+const content = $("content");
+
+const state = {
+  me: null,
+  dk: null,
+  fp: "",
+  items: [],          // çözülmüş içerikler
+  undecryptable: 0,
+  view: "genel",
+  code: null,         // { code, period, remaining, fetchedAt }
+  sessions: [],
+  vFilter: "Tümü",
+  vSearch: "",
+  showCode: true,
+};
+
+const TITLES = {
+  genel: "Genel bakış", duyuru: "Duyurular", toplanti: "Toplantılar", veri: "Şirket verileri",
+  erisim: "Personel ve erişim", ayarlar: "Ayarlar",
+};
+const KIND_LABEL = { duyuru: "Duyuru", toplanti: "Toplantı", veri: "Veri" };
+const isOwner = () => state.me?.role === "owner";
+const initials = (s) => s.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toLocaleUpperCase("tr-TR") || "?";
+
+// ---------------------------------------------------------------------------
+// Veri
+// ---------------------------------------------------------------------------
+
+async function loadItems() {
+  const { items } = await api("/items");
+  if (!state.dk) { state.items = []; state.undecryptable = items.length; return; }
+  const out = [];
+  let bad = 0;
+  await Promise.all(items.map(async (it) => {
+    try { out.push({ ...it, data: await decryptItem(state.dk, it) }); } catch { bad++; }
+  }));
+  out.sort((a, b) => b.created_at - a.created_at);
+  state.items = out;
+  state.undecryptable = bad;
+}
+
+const byKind = (k) => state.items.filter((i) => i.kind === k);
+
+function meetingTime(m) {
+  const d = new Date(`${m.data.date}T${m.data.time || "00:00"}`);
+  return isNaN(d) ? null : d;
+}
+function meetings() {
+  return byKind("toplanti")
+    .map((m) => ({ ...m, at: meetingTime(m) }))
+    .sort((a, b) => (a.at?.getTime() ?? 0) - (b.at?.getTime() ?? 0));
+}
+function upcoming() {
+  const now = Date.now();
+  return meetings().filter((m) => m.at && m.at.getTime() + (Number(m.data.duration) || 60) * 60000 >= now);
+}
+const unread = () => isOwner() ? [] : byKind("duyuru").filter((i) => !i.read_by_me);
+
+// ---------------------------------------------------------------------------
+// Biçimlendirme
+// ---------------------------------------------------------------------------
+
+const fmtDate = (d) => d.toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long" });
+const fmtTime = (d) => d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+const monthShort = (d) => d.toLocaleDateString("tr-TR", { month: "short" }).replace(".", "");
+
+function relDay(d) {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const that = new Date(d); that.setHours(0, 0, 0, 0);
+  const diff = Math.round((that - today) / 86400000);
+  if (diff === 0) return "Bugün";
+  if (diff === 1) return "Yarın";
+  if (diff === -1) return "Dün";
+  return fmtDate(d);
+}
+
+function emptyState(ic, title, text, action) {
+  return `<div class="empty"><div class="ei">${icon(ic)}</div><h4>${esc(title)}</h4><p>${esc(text)}</p>${
+    action && isOwner() ? `<button class="btn btn-primary btn-sm" data-compose="${action}">${icon("plus")}Oluştur</button>` : ""}</div>`;
+}
+
+function announcementEntry(a) {
+  const imp = a.data.important;
+  return `<button class="entry ${!isOwner() && !a.read_by_me ? "unread" : ""}" data-open="${a.id}">
+    <span class="ei ${imp ? "warn" : ""}">${icon("megaphone")}</span>
+    <span class="body">
+      <h4>${esc(a.data.title)} ${imp ? '<span class="tag tag-warn">Önemli</span>' : ""}</h4>
+      <p>${esc(a.data.body)}</p>
+      <span class="meta">
+        <span>${icon("clock")}${esc(timeAgo(a.created_at))}</span>
+        <span>${icon("users")}${esc(a.author)}</span>
+        ${isOwner() ? `<span>${icon("eye")}${a.reads} kişi okudu</span>` : ""}
+      </span>
+    </span>
+  </button>`;
+}
+
+function meetingEntry(m) {
+  const at = m.at;
+  const past = at && at.getTime() + (Number(m.data.duration) || 60) * 60000 < Date.now();
+  return `<button class="entry ${past ? "past" : ""}" data-open="${m.id}">
+    <span class="date-tile"><small>${at ? esc(monthShort(at)) : "—"}</small><b>${at ? at.getDate() : "?"}</b></span>
+    <span class="body">
+      <h4>${esc(m.data.title)} ${!past && at && relDay(at) === "Bugün" ? '<span class="tag tag-accent"><span class="dot"></span>Bugün</span>' : ""}${past ? '<span class="tag">Geçti</span>' : ""}</h4>
+      <span class="meta">
+        ${at ? `<span>${icon("calendar")}${esc(relDay(at))}</span><span>${icon("clock")}${esc(fmtTime(at))} · ${esc(m.data.duration || 60)} dk</span>` : ""}
+        ${m.data.location ? `<span>${icon("pin")}${esc(m.data.location)}</span>` : ""}
+      </span>
+      ${m.data.agenda ? `<p>${esc(m.data.agenda)}</p>` : ""}
+    </span>
+  </button>`;
+}
+
+function recordCard(r) {
+  return `<button class="card record" data-open="${r.id}">
+    <span class="tag tag-brand">${esc(r.data.category || "Genel")}</span>
+    <h4>${esc(r.data.title)}</h4>
+    <p>${esc(r.data.body)}</p>
+    <span class="meta"><span>${esc(timeAgo(r.created_at))}</span><span>${icon("lock", "")}</span></span>
+  </button>`;
+}
+
+// ---------------------------------------------------------------------------
+// Görünümler
+// ---------------------------------------------------------------------------
+
+function noKeyView() {
+  return `<div class="card lockout">
+    <div class="ei">${icon("key")}</div>
+    <h2>Bu cihazda şifreleme anahtarı yok</h2>
+    <p>${isOwner()
+      ? "Anahtarınızı yeniden açmak için çıkış yapıp yönetici parolanızla tekrar giriş yapın."
+      : "İçerikleri okuyabilmek için yöneticinizin gönderdiği davet bağlantısını bu cihazda bir kez açın ya da aşağıya yapıştırın."}</p>
+    ${isOwner() ? `<button class="btn btn-primary" data-action="logout">${icon("logout")}Yeniden giriş yap</button>` : `
+    <form id="key-form">
+      <input class="input" id="key-input" placeholder="Davet bağlantısını yapıştırın" autocomplete="off">
+      <button class="btn btn-primary" type="submit">${icon("key")}Anahtarı ekle</button>
+    </form>`}
+    ${state.undecryptable ? `<p class="hint">${state.undecryptable} şifreli içerik sizi bekliyor.</p>` : ""}
+  </div>`;
+}
+
+function keyMismatchBanner() {
+  if (!state.dk || !state.undecryptable) return "";
+  return `<div class="alert alert-warn" style="margin-bottom:18px">${icon("alert")}<div><b>${state.undecryptable} içerik çözülemedi.</b> Cihazınızdaki anahtar şirketin güncel anahtarıyla eşleşmiyor olabilir. Yöneticinizden yeni davet bağlantısı isteyin.</div></div>`;
+}
+
+function codeCard() {
+  const c = state.code;
+  const digits = c ? c.code.split("") : ["•", "•", "•", "•", "•", "•"];
+  return `<section class="card code-card">
+    <div class="code-top">
+      <div><h3>Şu anki şirket şifresi</h3><p class="subtle" style="font-size:13px">Personelinizle paylaşın · ${c ? c.period / 60 : "…"} dakikada bir yenilenir</p></div>
+      <span class="tag tag-accent"><span class="dot"></span>Aktif</span>
+    </div>
+    <div class="code-row">
+      <div class="code-digits ${state.showCode ? "" : "hidden-code"}" id="code-digits">${digits.map((d) => `<span>${esc(d)}</span>`).join("")}</div>
+      <div class="ring" aria-label="Kalan süre">
+        <svg viewBox="0 0 74 74"><circle class="bg" cx="37" cy="37" r="31"/><circle class="fg" id="ring-fg" cx="37" cy="37" r="31" stroke-dasharray="194.8" stroke-dashoffset="0"/></svg>
+        <span class="t"><span id="ring-t">--:--</span><small>kaldı</small></span>
+      </div>
+    </div>
+    <div class="code-actions">
+      <button class="btn btn-sm" data-action="copy-code">${icon("copy")}Kopyala</button>
+      <button class="btn btn-sm btn-ghost" data-action="toggle-code">${icon(state.showCode ? "eyeOff" : "eye")}${state.showCode ? "Gizle" : "Göster"}</button>
+      <button class="btn btn-sm btn-ghost" data-action="rotate">${icon("refresh")}Şimdi yenile</button>
+    </div>
+  </section>`;
+}
+
+function inviteCard() {
+  return `<section class="card invite">
+    <div class="panel-title" style="margin:0"><h3>${icon("link")}Davet bağlantısı</h3><span class="tag">${icon("lock")}Anahtar içerir</span></div>
+    <p class="muted" style="font-size:14px">Personel bu bağlantıyı her cihazda <b>bir kez</b> açar. Anahtar "#" sonrasında taşınır ve sunucuya hiç gönderilmez. Yalnızca güvendiğiniz kişilerle paylaşın.</p>
+    <div class="invite-link"><code class="blur" id="invite-code">${esc(state.dk ? inviteLink(state.me.company, state.dk) : "")}</code>
+      <button class="btn btn-sm btn-primary" data-action="copy-invite">${icon("copy")}Kopyala</button></div>
+    <div class="fp">${icon("shield")}Anahtar parmak izi <b>${esc(state.fp)}</b></div>
+  </section>`;
+}
+
+function viewGenel() {
+  if (!state.dk) return noKeyView();
+  const ann = byKind("duyuru").slice(0, 4);
+  const up = upcoming().slice(0, 4);
+  const annList = ann.length ? `<div class="list">${ann.map(announcementEntry).join("")}</div>`
+    : emptyState("megaphone", "Henüz duyuru yok", isOwner() ? "İlk duyurunuzu yayınlayın; personeliniz panelinde görsün." : "Yeni duyurular burada görünecek.", "duyuru");
+  const meetList = up.length ? `<div class="list">${up.map(meetingEntry).join("")}</div>`
+    : emptyState("calendar", "Yaklaşan toplantı yok", isOwner() ? "Bir toplantı planlayın." : "Planlanan toplantılar burada görünecek.", "toplanti");
+
+  if (isOwner()) {
+    return `${keyMismatchBanner()}
+    <div class="grid grid-hero">${codeCard()}${inviteCard()}</div>
+    <div class="grid grid-3" style="margin-top:18px">
+      <div class="card stat"><span class="si">${icon("megaphone")}</span><div><b>${byKind("duyuru").length}</b><span>Duyuru</span></div></div>
+      <div class="card stat"><span class="si teal">${icon("calendar")}</span><div><b>${upcoming().length}</b><span>Yaklaşan toplantı</span></div></div>
+      <div class="card stat"><span class="si amber">${icon("users")}</span><div><b>${state.sessions.length}</b><span>Aktif personel oturumu</span></div></div>
+    </div>
+    <div class="grid grid-2" style="margin-top:28px">
+      <section><div class="panel-title"><h3>${icon("megaphone")}Son duyurular</h3><button class="link-btn" data-go="duyuru">Tümü</button></div>${annList}</section>
+      <section><div class="panel-title"><h3>${icon("calendar")}Yaklaşan toplantılar</h3><button class="link-btn" data-go="toplanti">Tümü</button></div>${meetList}</section>
+    </div>`;
+  }
+
+  const u = unread().length;
+  const next = up[0];
+  const hour = new Date().getHours();
+  const greet = hour < 6 ? "İyi geceler" : hour < 12 ? "Günaydın" : hour < 18 ? "İyi günler" : "İyi akşamlar";
+  return `${keyMismatchBanner()}
+  <section class="card welcome">
+    <h2>${greet}, ${esc(state.me.display_name.split(" ")[0])}</h2>
+    <p>${esc(state.me.company)} şirket kanalındasınız.</p>
+    <div class="tags">
+      <span class="tag ${u ? "tag-brand" : ""}">${icon("megaphone")}${u ? `${u} okunmamış duyuru` : "Tüm duyurular okundu"}</span>
+      ${next ? `<span class="tag tag-accent">${icon("calendar")}Sıradaki: ${esc(relDay(next.at))} ${esc(fmtTime(next.at))}</span>` : ""}
+      <span class="tag">${icon("lock")}Uçtan uca şifreli</span>
+    </div>
+  </section>
+  <div class="grid grid-2" style="margin-top:28px">
+    <section><div class="panel-title"><h3>${icon("megaphone")}Son duyurular</h3><button class="link-btn" data-go="duyuru">Tümü</button></div>${annList}</section>
+    <section><div class="panel-title"><h3>${icon("calendar")}Yaklaşan toplantılar</h3><button class="link-btn" data-go="toplanti">Tümü</button></div>${meetList}</section>
+  </div>`;
+}
+
+function viewDuyuru() {
+  if (!state.dk) return noKeyView();
+  const list = byKind("duyuru");
+  return `${keyMismatchBanner()}
+  <div class="page-head"><div><h2>Duyurular</h2><p>${isOwner() ? "Personelinize şifreli duyurular gönderin, kimlerin okuduğunu görün." : "Şirketinizden gelen tüm duyurular."}</p></div>
+  ${isOwner() ? `<button class="btn btn-primary" data-compose="duyuru">${icon("plus")}Yeni duyuru</button>` : ""}</div>
+  ${list.length ? `<div class="list">${list.map(announcementEntry).join("")}</div>` : emptyState("megaphone", "Henüz duyuru yok", isOwner() ? "İlk duyurunuzu yayınlayın." : "Yeni duyurular burada görünecek.", "duyuru")}`;
+}
+
+function viewToplanti() {
+  if (!state.dk) return noKeyView();
+  const all = meetings();
+  const up = upcoming();
+  const past = all.filter((m) => !up.includes(m)).reverse();
+  return `${keyMismatchBanner()}
+  <div class="page-head"><div><h2>Toplantılar</h2><p>Yaklaşan ve geçmiş toplantılar, tarih sırasıyla.</p></div>
+  ${isOwner() ? `<button class="btn btn-primary" data-compose="toplanti">${icon("plus")}Toplantı planla</button>` : ""}</div>
+  ${up.length ? `<div class="list">${up.map(meetingEntry).join("")}</div>` : emptyState("calendar", "Yaklaşan toplantı yok", isOwner() ? "Tarih, saat ve yer belirleyerek bir toplantı planlayın." : "Planlanan toplantılar burada görünecek.", "toplanti")}
+  ${past.length ? `<div class="section-title" style="margin-top:32px">Geçmiş toplantılar</div><div class="list">${past.slice(0, 20).map(meetingEntry).join("")}</div>` : ""}`;
+}
+
+function viewVeri() {
+  if (!state.dk) return noKeyView();
+  const all = byKind("veri");
+  const cats = ["Tümü", ...new Set(all.map((r) => r.data.category || "Genel"))];
+  if (!cats.includes(state.vFilter)) state.vFilter = "Tümü";
+  const q = state.vSearch.toLocaleLowerCase("tr-TR");
+  const list = all.filter((r) =>
+    (state.vFilter === "Tümü" || (r.data.category || "Genel") === state.vFilter) &&
+    (!q || `${r.data.title} ${r.data.body} ${r.data.category}`.toLocaleLowerCase("tr-TR").includes(q))
+  );
+  return `${keyMismatchBanner()}
+  <div class="page-head"><div><h2>Şirket verileri</h2><p>Prosedürler, iletişim bilgileri, rakamlar — şifreli bilgi bankası.</p></div>
+  ${isOwner() ? `<button class="btn btn-primary" data-compose="veri">${icon("plus")}Yeni kayıt</button>` : ""}</div>
+  ${all.length ? `<div class="toolbar">
+      <label class="search">${icon("search")}<input class="input" id="v-search" placeholder="Kayıtlarda ara" value="${esc(state.vSearch)}" aria-label="Kayıtlarda ara"></label>
+      <div class="chips">${cats.map((c) => `<button class="chip" data-cat="${esc(c)}" aria-pressed="${c === state.vFilter}">${esc(c)}</button>`).join("")}</div>
+    </div>
+    ${list.length ? `<div class="records">${list.map(recordCard).join("")}</div>` : emptyState("search", "Sonuç bulunamadı", "Farklı bir arama veya kategori deneyin.")}`
+    : emptyState("database", "Henüz kayıt yok", isOwner() ? "Şirket prosedürleri, telefon rehberi veya önemli bilgileri ekleyin." : "Paylaşılan şirket verileri burada görünecek.", "veri")}`;
+}
+
+function viewErisim() {
+  const rows = state.sessions.map((s) => `<tr>
+    <td><span class="who"><span class="av">${esc(initials(s.display_name))}</span>${esc(s.display_name)}</span></td>
+    <td class="muted">${esc(timeAgo(s.created_at))}</td>
+    <td>${Date.now() / 1000 - s.last_seen < 300 ? '<span class="tag tag-accent"><span class="dot"></span>Çevrimiçi</span>' : `<span class="muted">${esc(timeAgo(s.last_seen))}</span>`}</td>
+  </tr>`).join("");
+  return `<div class="page-head"><div><h2>Personel ve erişim</h2><p>Şirket kanalında oturumu açık olan personel. Oturumlar 12 saat sonra kendiliğinden kapanır.</p></div>
+    <button class="btn btn-danger" data-action="revoke" ${state.sessions.length ? "" : "disabled"}>${icon("logout")}Tüm oturumları kapat</button></div>
+  <div class="grid grid-hero">${codeCard()}${inviteCard()}</div>
+  <div class="section-title" style="margin-top:28px">Aktif oturumlar (${state.sessions.length})</div>
+  ${state.sessions.length ? `<div class="card table-card"><table class="people"><thead><tr><th>Personel</th><th>Giriş</th><th>Son görülme</th></tr></thead><tbody>${rows}</tbody></table></div>`
+    : emptyState("users", "Şu an kanalda kimse yok", "Personeliniz şirket şifresiyle giriş yaptığında burada görünecek.")}`;
+}
+
+function viewAyarlar() {
+  const m = state.me;
+  const trialDays = Math.max(0, Math.ceil((m.trial_until - Date.now() / 1000) / 86400));
+  return `<div class="page-head"><div><h2>Ayarlar</h2><p>Şirket şifresi, güvenlik ve abonelik.</p></div></div>
+  <div class="section-title">Şirket şifresi</div>
+  <div class="card settings-card">
+    <div class="setting"><div><h4>Yenilenme sıklığı</h4><p>6 haneli şirket şifresinin ne sıklıkla değişeceği.</p></div>
+      <div class="segmented" role="tablist">
+        <button type="button" data-period="1800" aria-selected="${m.period === 1800}">30 dakika</button>
+        <button type="button" data-period="3600" aria-selected="${m.period === 3600}">1 saat</button>
+      </div></div>
+    <div class="setting"><div><h4>Şifreyi hemen değiştir</h4><p>Şifrenin sızdığını düşünüyorsanız kullanın. Mevcut şifre anında geçersiz olur; açık oturumlar etkilenmez.</p></div>
+      <button class="btn btn-ghost" data-action="rotate">${icon("refresh")}Şimdi yenile</button></div>
+  </div>
+  <div class="section-title">Güvenlik</div>
+  <div class="card settings-card">
+    <div class="setting"><div><h4>Tüm personel oturumlarını kapat</h4><p>Herkesin yeniden şirket şifresiyle giriş yapması gerekir.</p></div>
+      <button class="btn btn-danger" data-action="revoke">${icon("logout")}Oturumları kapat</button></div>
+    <div class="setting"><div><h4>Anahtar parmak izi</h4><p>Personelinizin cihazındaki parmak iziyle aynı olmalıdır.</p></div>
+      <span class="tag mono">${esc(state.fp || "—")}</span></div>
+  </div>
+  <div class="section-title">Abonelik</div>
+  <div class="card settings-card">
+    <div class="setting"><div><h4>${m.plan === "yillik" ? "Yıllık plan · ₺399 / yıl" : "Aylık plan · ₺49 / ay"}</h4><p>Sınırsız personel, tüm özellikler dahil.</p></div>
+      <span class="tag ${trialDays ? "tag-brand" : "tag-warn"}">${trialDays ? `Deneme: ${trialDays} gün kaldı` : "Deneme sona erdi"}</span></div>
+  </div>`;
+}
+
+const VIEWS = { genel: viewGenel, duyuru: viewDuyuru, toplanti: viewToplanti, veri: viewVeri, erisim: viewErisim, ayarlar: viewAyarlar };
+
+function render() {
+  if (!isOwner() && (state.view === "erisim" || state.view === "ayarlar")) state.view = "genel";
+  document.querySelectorAll("[data-view]").forEach((b) => { if (b.dataset.view === state.view) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+  $("view-title").textContent = TITLES[state.view];
+  document.title = `${TITLES[state.view]} — ${state.me.company} · Kale`;
+  const u = unread().length;
+  document.querySelectorAll(".js-unread").forEach((el) => { el.hidden = !u; el.textContent = u; });
+  content.innerHTML = `<div class="view">${VIEWS[state.view]()}</div>`;
+  paintCountdown();
+}
+
+function go(view) {
+  state.view = view;
+  history.replaceState(null, "", "#" + view);
+  $("app").classList.remove("menu-open");
+  render();
+  scrollTo({ top: 0 });
+}
+
+// ---------------------------------------------------------------------------
+// Şirket şifresi (yönetici)
+// ---------------------------------------------------------------------------
+
+async function refreshCode(animate) {
+  try {
+    const c = await api("/code");
+    const changed = state.code && state.code.code !== c.code;
+    state.code = { ...c, fetchedAt: Date.now() };
+    const el = $("code-digits");
+    if (el) {
+      el.innerHTML = c.code.split("").map((d) => `<span>${d}</span>`).join("");
+      if (changed || animate) { el.classList.remove("flip"); void el.offsetWidth; el.classList.add("flip"); }
+    }
+    paintCountdown();
+  } catch { /* sessizce yeniden denenecek */ }
+}
+
+function remaining() {
+  if (!state.code) return 0;
+  return Math.max(0, state.code.remaining - Math.floor((Date.now() - state.code.fetchedAt) / 1000));
+}
+
+function paintCountdown() {
+  const t = $("ring-t");
+  if (!t || !state.code) return;
+  const r = remaining();
+  t.textContent = `${String(Math.floor(r / 60)).padStart(2, "0")}:${String(r % 60).padStart(2, "0")}`;
+  const fg = $("ring-fg");
+  if (fg) fg.setAttribute("stroke-dashoffset", String(194.8 * (1 - r / state.code.period)));
+}
+
+setInterval(() => {
+  if (!isOwner() || !state.code) return;
+  if (remaining() <= 0) refreshCode(true);
+  else paintCountdown();
+}, 1000);
+
+// ---------------------------------------------------------------------------
+// Oluşturma penceresi
+// ---------------------------------------------------------------------------
+
+let composeKind = "duyuru";
+const FIELDS = {
+  duyuru: () => `
+    <div class="field"><label class="label" for="f-title">Başlık</label><input class="input" id="f-title" maxlength="140" required placeholder="ör. Cuma günü ofis erken kapanıyor"></div>
+    <div class="field"><label class="label" for="f-body">Duyuru metni</label><textarea class="textarea" id="f-body" maxlength="20000" required placeholder="Personelinize iletmek istediğiniz mesaj…"></textarea></div>
+    <label class="check"><input type="checkbox" id="f-imp"> Önemli olarak işaretle</label>`,
+  toplanti: () => {
+    const d = new Date(Date.now() + 86400000);
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    return `
+    <div class="field"><label class="label" for="f-title">Toplantı adı</label><input class="input" id="f-title" maxlength="140" required placeholder="ör. Çeyrek değerlendirme"></div>
+    <div class="row-2" style="margin-top:16px">
+      <div class="field"><label class="label" for="f-date">Tarih</label><input class="input" id="f-date" type="date" required value="${iso}"></div>
+      <div class="field"><label class="label" for="f-time">Saat</label><input class="input" id="f-time" type="time" required value="10:00"></div>
+    </div>
+    <div class="row-2" style="margin-top:16px">
+      <div class="field"><label class="label" for="f-dur">Süre</label>
+        <select class="select input" id="f-dur"><option value="15">15 dakika</option><option value="30">30 dakika</option><option value="45">45 dakika</option><option value="60" selected>1 saat</option><option value="90">1,5 saat</option><option value="120">2 saat</option><option value="240">Yarım gün</option></select></div>
+      <div class="field"><label class="label" for="f-loc">Yer</label><input class="input" id="f-loc" maxlength="140" placeholder="ör. Büyük salon / Online"></div>
+    </div>
+    <div class="field"><label class="label" for="f-agenda">Gündem <span class="subtle">isteğe bağlı</span></label><textarea class="textarea" id="f-agenda" maxlength="10000" placeholder="Konuşulacak başlıklar…"></textarea></div>`;
+  },
+  veri: () => {
+    const cats = [...new Set(byKind("veri").map((r) => r.data.category).filter(Boolean))];
+    return `
+    <div class="row-2">
+      <div class="field"><label class="label" for="f-title">Başlık</label><input class="input" id="f-title" maxlength="140" required placeholder="ör. Acil durum telefonları"></div>
+      <div class="field"><label class="label" for="f-cat">Kategori</label><input class="input" id="f-cat" maxlength="40" list="cat-list" placeholder="ör. Prosedürler"><datalist id="cat-list">${["Prosedürler", "İletişim", "Finans", "İK", ...cats].filter((v, i, a) => a.indexOf(v) === i).map((c) => `<option value="${esc(c)}">`).join("")}</datalist></div>
+    </div>
+    <div class="field"><label class="label" for="f-body">İçerik</label><textarea class="textarea" id="f-body" maxlength="50000" required placeholder="Kaydetmek istediğiniz bilgi…"></textarea></div>`;
+  },
+};
+
+function setComposeKind(kind) {
+  composeKind = kind;
+  document.querySelectorAll("#compose-kind button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.kind === kind)));
+  $("compose-title").textContent = { duyuru: "Yeni duyuru", toplanti: "Toplantı planla", veri: "Yeni veri kaydı" }[kind];
+  $("compose-fields").innerHTML = FIELDS[kind]();
+  $("compose-error").hidden = true;
+  setTimeout(() => $("f-title")?.focus(), 30);
+}
+
+function openCompose(kind) {
+  if (!state.dk) return toast("Önce şifreleme anahtarı gerekli.", "err");
+  setComposeKind(kind || (["duyuru", "toplanti", "veri"].includes(state.view) ? state.view : "duyuru"));
+  $("compose").showModal();
+}
+
+document.querySelectorAll("#compose-kind button").forEach((b) => b.addEventListener("click", () => setComposeKind(b.dataset.kind)));
+
+$("compose-form").addEventListener("submit", async (e) => {
+  if (e.submitter?.value === "cancel") return;
+  e.preventDefault();
+  const v = (id) => ($(id)?.value ?? "").trim();
+  let data;
+  if (composeKind === "duyuru") data = { title: v("f-title"), body: v("f-body"), important: $("f-imp").checked };
+  if (composeKind === "toplanti") data = { title: v("f-title"), date: v("f-date"), time: v("f-time"), duration: Number(v("f-dur")), location: v("f-loc"), agenda: v("f-agenda") };
+  if (composeKind === "veri") data = { title: v("f-title"), category: v("f-cat") || "Genel", body: v("f-body") };
+  const errEl = $("compose-error");
+  const fail = (m) => { errEl.innerHTML = icon("alert") + `<div>${esc(m)}</div>`; errEl.hidden = false; };
+  if (!data.title) return fail("Lütfen bir başlık girin.");
+  if ((composeKind !== "toplanti") && !data.body) return fail("Lütfen içerik girin.");
+  if (composeKind === "toplanti" && (!data.date || !data.time)) return fail("Lütfen tarih ve saat seçin.");
+
+  const btn = $("compose-submit");
+  setBusy(btn, true, "Şifreleniyor");
+  try {
+    const payload = await encryptItem(state.dk, composeKind, data);
+    await api("/items", { method: "POST", body: payload });
+    $("compose").close();
+    toast(`${KIND_LABEL[composeKind]} şifrelenerek yayınlandı`);
+    await loadItems();
+    if (state.view !== "genel") state.view = composeKind;
+    render();
+  } catch (ex) {
+    fail(ex.message);
+  } finally {
+    setBusy(btn, false);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Okuma penceresi
+// ---------------------------------------------------------------------------
+
+function openItem(id) {
+  const it = state.items.find((i) => i.id === id);
+  if (!it) return;
+  const d = it.data;
+  let tag = "", body = "";
+  if (it.kind === "duyuru") {
+    tag = d.important ? '<span class="tag tag-warn">Önemli duyuru</span>' : '<span class="tag tag-brand">Duyuru</span>';
+    body = `<h3>${esc(d.title)}</h3>
+      <div class="meta"><span>${icon("users")}${esc(it.author)}</span><span>${icon("clock")}${esc(new Date(it.created_at * 1000).toLocaleString("tr-TR", { dateStyle: "long", timeStyle: "short" }))}</span>${isOwner() ? `<span>${icon("eye")}${it.reads} kişi okudu</span>` : ""}</div>
+      <div class="text">${esc(d.body)}</div>`;
+  } else if (it.kind === "toplanti") {
+    const at = meetingTime(it);
+    tag = '<span class="tag tag-accent">Toplantı</span>';
+    body = `<h3>${esc(d.title)}</h3>
+      <div class="facts">
+        <div class="fact"><small>Tarih</small><b>${at ? esc(fmtDate(at)) : "—"}</b></div>
+        <div class="fact"><small>Saat</small><b>${at ? esc(fmtTime(at)) : "—"} · ${esc(d.duration || 60)} dk</b></div>
+        <div class="fact"><small>Yer</small><b>${esc(d.location || "Belirtilmedi")}</b></div>
+      </div>
+      ${d.agenda ? `<div class="section-title" style="margin-top:22px">Gündem</div><div class="text" style="margin-top:0">${esc(d.agenda)}</div>` : ""}`;
+  } else {
+    tag = `<span class="tag tag-brand">${esc(d.category || "Genel")}</span>`;
+    body = `<h3>${esc(d.title)}</h3>
+      <div class="meta"><span>${icon("clock")}${esc(timeAgo(it.created_at))} eklendi</span></div>
+      <div class="text">${esc(d.body)}</div>`;
+  }
+  $("reader-tag").innerHTML = tag;
+  $("reader-body").innerHTML = body;
+  $("reader-foot").innerHTML = `<span class="e2e-note">${icon("lock")}Bu cihazda çözüldü</span>
+    ${it.kind === "veri" ? `<button class="btn btn-sm" data-action="copy-record" data-id="${it.id}">${icon("copy")}Kopyala</button>` : ""}
+    ${isOwner() ? `<button class="btn btn-sm btn-danger" data-action="delete" data-id="${it.id}">${icon("trash")}Sil</button>` : ""}
+    <button class="btn btn-sm btn-primary" data-action="close-reader">Kapat</button>`;
+  $("reader").showModal();
+
+  if (!isOwner() && !it.read_by_me && it.kind === "duyuru") {
+    it.read_by_me = true;
+    api(`/items/${it.id}/ack`, { method: "POST" }).catch(() => {});
+    render();
+  }
+}
+$("reader-close").addEventListener("click", () => $("reader").close());
+
+function confirmDialog(title, text, yes = "Onayla") {
+  return new Promise((resolve) => {
+    $("confirm-title").textContent = title;
+    $("confirm-text").textContent = text;
+    $("confirm-yes").textContent = yes;
+    const dlg = $("confirm");
+    const done = (v) => { dlg.close(); resolve(v); };
+    $("confirm-yes").onclick = () => done(true);
+    $("confirm-no").onclick = () => done(false);
+    dlg.oncancel = () => resolve(false);
+    dlg.showModal();
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Etkileşimler
+// ---------------------------------------------------------------------------
+
+async function logout() {
+  try { await api("/logout", { method: "POST" }); } catch { /* yine de çık */ }
+  if (isOwner()) forgetDk(state.me.company); // yönetici parolayla yeniden açabilir
+  location.href = isOwner() ? "giris.html#yonetici" : "giris.html";
+}
+
+document.addEventListener("click", async (e) => {
+  const t = e.target.closest("[data-view],[data-go],[data-open],[data-compose],[data-action],[data-cat],[data-period]");
+  if (!t) return;
+  if (t.dataset.view) return go(t.dataset.view);
+  if (t.dataset.go) return go(t.dataset.go);
+  if (t.dataset.open) return openItem(Number(t.dataset.open));
+  if (t.dataset.compose) return openCompose(t.dataset.compose);
+  if (t.dataset.cat) { state.vFilter = t.dataset.cat; return render(); }
+  if (t.dataset.period) {
+    const p = Number(t.dataset.period);
+    if (p === state.me.period) return;
+    try {
+      await api("/settings", { method: "PUT", body: { period: p } });
+      state.me.period = p;
+      await refreshCode(true);
+      toast(`Şirket şifresi artık ${p / 60} dakikada bir yenilenecek`);
+      render();
+    } catch (ex) { toast(ex.message, "err"); }
+    return;
+  }
+
+  switch (t.dataset.action) {
+    case "logout": return logout();
+    case "copy-code": return state.code && copyText(state.code.code, "Şirket şifresi kopyalandı");
+    case "toggle-code": state.showCode = !state.showCode; return render();
+    case "copy-invite": return state.dk && copyText(inviteLink(state.me.company, state.dk), "Davet bağlantısı kopyalandı");
+    case "close-reader": return $("reader").close();
+    case "copy-record": {
+      const it = state.items.find((i) => i.id === Number(t.dataset.id));
+      return it && copyText(`${it.data.title}\n\n${it.data.body}`);
+    }
+    case "rotate": {
+      if (!(await confirmDialog("Şirket şifresi şimdi yenilensin mi?", "Mevcut 6 haneli şifre anında geçersiz olacak. Zaten giriş yapmış personelin oturumu açık kalır.", "Yenile"))) return;
+      try { await api("/settings", { method: "PUT", body: { rotate_secret: true } }); await refreshCode(true); toast("Yeni şirket şifresi oluşturuldu"); }
+      catch (ex) { toast(ex.message, "err"); }
+      return;
+    }
+    case "revoke": {
+      if (!(await confirmDialog("Tüm personel oturumları kapatılsın mı?", "Kanaldaki herkes çıkış yapacak ve yeniden şirket şifresiyle girmesi gerekecek.", "Oturumları kapat"))) return;
+      try {
+        const r = await api("/sessions/revoke", { method: "POST" });
+        state.sessions = [];
+        toast(`${r.revoked} oturum kapatıldı`);
+        render();
+      } catch (ex) { toast(ex.message, "err"); }
+      return;
+    }
+    case "delete": {
+      const id = Number(t.dataset.id);
+      $("reader").close();
+      if (!(await confirmDialog("Bu içerik silinsin mi?", "Silinen içerik tüm personel için kalıcı olarak kaldırılır.", "Sil"))) return;
+      try { await api(`/items/${id}`, { method: "DELETE" }); state.items = state.items.filter((i) => i.id !== id); toast("İçerik silindi"); render(); }
+      catch (ex) { toast(ex.message, "err"); }
+    }
+  }
+});
+
+document.addEventListener("input", (e) => {
+  if (e.target.id === "v-search") {
+    state.vSearch = e.target.value;
+    const pos = e.target.selectionStart;
+    render();
+    const el = $("v-search");
+    el.focus();
+    el.setSelectionRange(pos, pos);
+  }
+});
+
+document.addEventListener("submit", async (e) => {
+  if (e.target.id !== "key-form") return;
+  e.preventDefault();
+  const inv = parseInvite($("key-input").value);
+  if (!inv) return toast("Geçerli bir davet bağlantısı değil.", "err");
+  if (inv.company.toLocaleLowerCase("tr-TR").trim() !== state.me.company.toLocaleLowerCase("tr-TR").trim()) {
+    return toast("Bu bağlantı başka bir şirkete ait.", "err");
+  }
+  saveDk(state.me.company, inv.dk);
+  state.dk = inv.dk;
+  state.fp = await fingerprint(inv.dk);
+  await loadItems();
+  toast("Anahtar eklendi, içerikler çözüldü");
+  render();
+});
+
+$("logout").addEventListener("click", logout);
+$("new-btn").addEventListener("click", () => openCompose());
+$("menu-btn").addEventListener("click", () => $("app").classList.add("menu-open"));
+$("tab-more").addEventListener("click", () => $("app").classList.add("menu-open"));
+$("scrim").addEventListener("click", () => $("app").classList.remove("menu-open"));
+
+// ---------------------------------------------------------------------------
+// Başlangıç
+// ---------------------------------------------------------------------------
+
+async function refreshAll() {
+  const jobs = [loadItems()];
+  if (isOwner()) jobs.push(api("/sessions").then((r) => (state.sessions = r.sessions)));
+  await Promise.all(jobs);
+}
+
+async function init() {
+  if (!cryptoAvailable()) {
+    content.innerHTML = `<div class="alert alert-warn">${icon("alert")}<div>Bu tarayıcı güvenli şifrelemeyi desteklemiyor ya da sayfa HTTPS üzerinden açılmamış.</div></div>`;
+    return;
+  }
+  try {
+    state.me = await api("/me");
+  } catch {
+    location.href = "giris.html";
+    return;
+  }
+  const m = state.me;
+  $("company-name").textContent = m.company;
+  $("company-av").textContent = initials(m.company);
+  $("me-name").textContent = m.display_name;
+  $("me-av").textContent = initials(m.display_name);
+  $("me-role").textContent = isOwner() ? "Yönetici" : "Personel";
+  document.querySelectorAll(".owner-only").forEach((el) => (el.hidden = !isOwner()));
+
+  state.dk = loadDk(m.company);
+  if (state.dk) state.fp = await fingerprint(state.dk);
+
+  const hash = location.hash.slice(1);
+  if (hash === "hosgeldin") {
+    toast("Şirket hesabınız hazır! Şimdi personelinizi davet edin.");
+    history.replaceState(null, "", "#genel");
+  } else if (VIEWS[hash]) {
+    state.view = hash;
+  }
+
+  try {
+    await Promise.all([refreshAll(), isOwner() ? refreshCode(false) : null]);
+  } catch (ex) {
+    if (ex.status === 401) { location.href = "giris.html"; return; }
+    toast(ex.message, "err");
+  }
+  render();
+
+  // Arka planda yeni içerikleri kontrol et
+  setInterval(async () => {
+    if (document.hidden || document.querySelector("dialog[open]")) return;
+    try {
+      const before = state.items.length;
+      await refreshAll();
+      if (state.items.length > before && !isOwner()) toast("Yeni içerik var");
+      if (!document.activeElement || document.activeElement === document.body) render();
+    } catch (ex) {
+      if (ex.status === 401) location.href = "giris.html";
+    }
+  }, 30000);
+}
+
+init();

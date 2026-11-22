@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Panel — Kale</title>
+  <meta name="theme-color" content="#eceee8">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/panel.css">
+  <script type="module" src="assets/panel.js"></script>
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" class="defs">
+  <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3fc7b8"/><stop offset="1" stop-color="#3fc7b8"/></linearGradient></defs>
+</svg>
+
+<div class="app" id="app">
+  <aside class="side" id="side">
+    <a href="./" class="logo"><span class="logo-mark" data-icon="logo"></span>kale</a>
+    <div class="company-chip">
+      <span class="av" id="company-av">K</span>
+      <div><b id="company-name">…</b><small data-icon="lock">Uçtan uca şifreli</small></div>
+    </div>
+
+    <nav class="nav-group" aria-label="Panel menüsü">
+      <button class="nav-item" data-view="genel" data-icon="home">Genel bakış</button>
+      <button class="nav-item" data-view="duyuru" data-icon="megaphone">Duyurular<span class="count js-unread" hidden></span></button>
+      <button class="nav-item" data-view="toplanti" data-icon="calendar">Toplantılar</button>
+      <button class="nav-item" data-view="veri" data-icon="database">Şirket verileri</button>
+    </nav>
+    <nav class="nav-group owner-only" aria-label="Yönetim menüsü" hidden>
+      <div class="nav-label">Yönetim</div>
+      <button class="nav-item" data-view="erisim" data-icon="users">Personel ve erişim</button>
+      <button class="nav-item" data-view="ayarlar" data-icon="settings">Ayarlar</button>
+    </nav>
+
+    <div class="side-foot">
+      <div class="me">
+        <span class="av" id="me-av">?</span>
+        <div><b id="me-name">…</b><small id="me-role"></small></div>
+        <button class="icon-btn" id="logout" aria-label="Çıkış yap" title="Çıkış yap" data-icon="logout"></button>
+      </div>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="icon-btn menu-btn" id="menu-btn" aria-label="Menüyü aç" data-icon="menu"></button>
+      <h1 id="view-title">Genel bakış</h1>
+      <button class="icon-btn" data-theme-toggle type="button"></button>
+      <button class="btn btn-primary btn-sm owner-only" id="new-btn" hidden><span data-icon="plus"></span><span class="lbl">Yeni oluştur</span></button>
+    </header>
+    <div class="content" id="content">
+      <div class="grid"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+    </div>
+  </div>
+  <nav class="tabbar" aria-label="Alt menü">
+    <button data-view="genel" data-icon="home">Genel</button>
+    <button data-view="duyuru" data-icon="megaphone">Duyurular<span class="count js-unread" hidden></span></button>
+    <button data-view="toplanti" data-icon="calendar">Toplantı</button>
+    <button data-view="veri" data-icon="database">Veriler</button>
+    <button id="tab-more" data-icon="menu">Diğer</button>
+  </nav>
+</div>
+
+<!-- İçerik oluşturma -->
+<dialog class="modal" id="compose">
+  <form method="dialog" id="compose-form">
+    <div class="modal-head">
+      <h3 id="compose-title">Yeni içerik</h3>
+      <button class="icon-btn" value="cancel" formnovalidate aria-label="Kapat" data-icon="x"></button>
+    </div>
+    <div class="modal-body">
+      <div class="segmented" id="compose-kind" role="tablist">
+        <button type="button" data-kind="duyuru" aria-selected="true">Duyuru</button>
+        <button type="button" data-kind="toplanti" aria-selected="false">Toplantı</button>
+        <button type="button" data-kind="veri" aria-selected="false">Veri</button>
+      </div>
+      <div id="compose-fields"></div>
+      <div class="alert alert-danger" id="compose-error" role="alert" hidden></div>
+    </div>
+    <div class="modal-foot">
+      <span class="e2e-note" data-icon="lock">Gönderilmeden önce şifrelenir</span>
+      <button class="btn" value="cancel" formnovalidate>Vazgeç</button>
+      <button class="btn btn-primary" id="compose-submit" value="default">Yayınla</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Okuma -->
+<dialog class="modal" id="reader">
+  <div class="modal-head">
+    <span id="reader-tag"></span>
+    <button class="icon-btn" id="reader-close" aria-label="Kapat" data-icon="x"></button>
+  </div>
+  <div class="modal-body reader" id="reader-body"></div>
+  <div class="modal-foot" id="reader-foot"></div>
+</dialog>
+
+<!-- Onay -->
+<dialog class="modal" id="confirm">
+  <div class="modal-head"><h3 id="confirm-title"></h3></div>
+  <div class="modal-body"><p class="muted" id="confirm-text"></p></div>
+  <div class="modal-foot">
+    <button class="btn" id="confirm-no">Vazgeç</button>
+    <button class="btn btn-danger" id="confirm-yes">Onayla</button>
+  </div>
+</dialog>
+</body>
+</html>

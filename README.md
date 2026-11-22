@@ -1,0 +1,85 @@
+# Kale — şirket içi, uçtan uca şifreli iletişim
+
+Şirket sahibi düşük bir aylık / yıllık ücretle şirket hesabı açar; duyurular, toplantılar ve
+şirket verileri ayrı panellerden personele iletilir. **İçerik tarayıcıda şifrelenir, sunucu
+okuyamaz.** Personel, 30 veya 60 dakikada bir yenilenen 6 haneli şirket şifresiyle girer:
+
+```
+Şirket adı:     Claude
+Şirket şifresi: 187018
+```
+
+## Mimari
+
+| Katman | Dil | Görev |
+|---|---|---|
+| `cpp/otp.cpp` | **C++17** | SHA-256, HMAC-SHA256, dönen 6 haneli kod (TOTP, RFC 6238), sabit zamanlı doğrulama. Harici bağımlılık yok. |
+| `src/` | **Rust** (axum + SQLite) | API, oturumlar, kaba kuvvet sınırlaması, statik dosya sunumu. C++ motoruna FFI ile bağlanır (`build.rs` → `cc`). |
+| `web/` | **HTML** / CSS / JS | Tanıtım sitesi, kayıt, giriş ve panel. Web Crypto ile uçtan uca şifreleme. |
+
+### Veriler neden bize ulaşmıyor?
+
+1. Yönetici parolası tarayıcıda PBKDF2-SHA256 (600.000 tur) ile 64 bayta türetilir:
+   ilk yarısı sunucuya giden **giriş anahtarı** (sunucuda ayrıca argon2 ile hash'lenir),
+   ikinci yarısı **asla gönderilmeyen** anahtar şifreleme anahtarıdır (KEK).
+2. Şirketin 256 bitlik **veri anahtarı** tarayıcıda üretilir; sunucuya sadece KEK ile
+   sarılmış hâli gider.
+3. Her duyuru / toplantı / kayıt bu anahtarla **AES-256-GCM** ile şifrelenir.
+4. Personel anahtarı **davet bağlantısının `#` kısmından** alır. Tarayıcılar `#` sonrasını
+   HTTP isteğine eklemez — anahtar sunucuya hiç ulaşmaz. Bağlantı her cihazda bir kez açılır;
+   sonrasında günlük giriş yalnızca şirket adı + 6 haneli şifredir.
+
+Sunucunun gördüğü tek şey: şirket adı, plan, personelin girdiği görünen ad ve şifreli veri.
+Sayfa hiçbir üçüncü tarafa (font, CDN, analitik) istek atmaz; sıkı bir CSP ile sunulur.
+
+## Çalıştırma
+
+Gereken: Rust (1.80+) ve bir C++17 derleyicisi (g++ / clang++ / MSVC).
+
+```bash
+cd kale
+cargo run --release
+# → http://localhost:8080
+```
+
+Testler (C++ motoru RFC 4231 ve RFC 6238 test vektörleriyle doğrulanır):
+
+```bash
+cargo test
+```
+
+Ortam değişkenleri:
+
+| Değişken | Varsayılan | Açıklama |
+|---|---|---|
+| `PORT` | `8080` | Dinlenecek port |
+| `KALE_DATA` | `data` | Veritabanı ve sunucu anahtarının klasörü |
+| `KALE_WEB` | `web` | Statik dosyalar |
+| `KALE_SECURE` | — | `1` ise çerez `Secure` olarak işaretlenir (HTTPS'te açın) |
+| `KALE_TRUST_PROXY` | — | `1` ise hız sınırı için `X-Forwarded-For` kullanılır |
+
+> Web Crypto yalnızca güvenli bağlamda çalışır: `localhost` veya **HTTPS**. Canlıda mutlaka
+> HTTPS arkasında (ör. Caddy / nginx) çalıştırın.
+
+## Sayfalar
+
+- `/` — tanıtım sitesi (nasıl çalışır, özellikler, güvenlik, fiyatlar, SSS)
+- `/kayit.html` — şirket hesabı açma (2 adım: şirket + parola → plan + kod sıklığı)
+- `/giris.html` — personel girişi (şirket adı + 6 haneli şifre) ve yönetici girişi
+- `/panel.html` — panel: genel bakış, duyurular, toplantılar, şirket verileri;
+  yöneticiye ek olarak canlı şirket şifresi, davet bağlantısı, personel oturumları ve ayarlar
+
+## Henüz yapılmayanlar
+
+- Ödeme entegrasyonu (iyzico / Stripe vb.) — şu an 14 günlük deneme süresi kaydediliyor.
+- Dosya / ek yükleme, e-posta bildirimi, mobil uygulama.
+
+## Lisans
+
+Özel yazılım, tüm hakları saklıdır. Açık kaynak değildir — bkz. [LICENSE](LICENSE).
+
+## Test sürümü (sunucusuz)
+
+`demo/build.sh <klasör>` sitenin tarayıcıda çalışan bir kopyasını üretir. API, `demo/demo-mock.js`
+ile tarayıcı içinde taklit edilir; veriler yalnızca o tarayıcının localStorage'ında kalır.
+Açılış sayfası `rehber.html`'dir. Bu dosyalar gerçek sürüme dahil değildir.

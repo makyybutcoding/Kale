@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Şirket hesabı aç — Kale</title>
+  <meta name="theme-color" content="#eceee8">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/auth.css">
+  <script type="module" src="assets/kayit.js"></script>
+</head>
+<body>
+<div class="auth">
+  <aside class="auth-side">
+    <a href="./" class="logo"><span class="logo-mark" data-icon="logo"></span>kale</a>
+    <div class="side-body">
+      <h2>İki dakikada şirketinizin kapalı kanalı.</h2>
+      <p>14 gün boyunca ücretsiz deneyin. Kart bilgisi istemiyoruz.</p>
+      <ul class="side-list">
+        <li data-icon="key">Şifreleme anahtarınız şu an, bu tarayıcıda üretilecek.</li>
+        <li data-icon="lock">Parolanız sunucumuza asla gönderilmez.</li>
+        <li data-icon="users">Sınırsız personel, tek fiyat.</li>
+      </ul>
+    </div>
+    <div class="side-foot">Aylık ₺49 · Yıllık ₺399</div>
+  </aside>
+
+  <main class="auth-main">
+    <div class="auth-top">
+      <a href="./" class="logo"><span class="logo-mark" data-icon="logo"></span>kale</a>
+      <button class="icon-btn" data-theme-toggle type="button"></button>
+    </div>
+
+    <div class="auth-box">
+      <h1>Şirket hesabı aç</h1>
+      <p id="step-sub">Önce şirketinizi ve yönetici parolanızı belirleyin.</p>
+      <div class="stepper"><span class="on"></span><span id="st2"></span></div>
+
+      <form class="auth-form" id="form" novalidate>
+        <!-- Adım 1 -->
+        <section id="step1">
+          <div class="field">
+            <label class="label" for="company">Şirket adı</label>
+            <input class="input" id="company" autocomplete="organization" placeholder="ör. Claude" maxlength="64" required>
+            <span class="hint">Personeliniz giriş yaparken bu adı yazacak.</span>
+          </div>
+          <div class="field">
+            <label class="label" for="pass">Yönetici parolası <span class="subtle" id="strength-label"></span></label>
+            <div class="input-wrap">
+              <input class="input" id="pass" type="password" autocomplete="new-password" minlength="10" required>
+              <button class="icon-btn" type="button" data-reveal="pass" aria-label="Parolayı göster"></button>
+            </div>
+            <div class="strength" id="strength" data-s="0"><i></i><i></i><i></i><i></i></div>
+            <span class="hint">En az 10 karakter. Bu parola şifreleme anahtarınızı korur; kaybederseniz sıfırlanamaz.</span>
+          </div>
+          <div class="field">
+            <label class="label" for="pass2">Parolayı tekrar girin</label>
+            <input class="input" id="pass2" type="password" autocomplete="new-password" required>
+          </div>
+          <div class="alert alert-danger" id="err1" role="alert" hidden></div>
+          <button class="btn btn-primary btn-lg btn-block" type="button" id="next">Devam et <span data-icon="arrow"></span></button>
+        </section>
+
+        <!-- Adım 2 -->
+        <section id="step2" hidden>
+          <div class="field">
+            <span class="label">Plan</span>
+            <div class="choice-grid">
+              <label class="choice">
+                <input type="radio" name="plan" value="aylik">
+                <strong>Aylık</strong><span>₺49 / ay</span>
+              </label>
+              <label class="choice">
+                <input type="radio" name="plan" value="yillik" checked>
+                <span class="tag tag-brand">%32</span>
+                <strong>Yıllık</strong><span>₺399 / yıl</span>
+              </label>
+            </div>
+          </div>
+          <div class="field">
+            <span class="label">Şirket şifresi ne sıklıkla yenilensin?</span>
+            <div class="choice-grid">
+              <label class="choice">
+                <input type="radio" name="period" value="1800" checked>
+                <strong>30 dakika</strong><span>Daha güvenli</span>
+              </label>
+              <label class="choice">
+                <input type="radio" name="period" value="3600">
+                <strong>1 saat</strong><span>Daha pratik</span>
+              </label>
+            </div>
+          </div>
+          <div class="summary">
+            <div><span>Şirket</span><b id="sum-company"></b></div>
+            <div><span>Deneme süresi</span><b>14 gün ücretsiz</b></div>
+            <div><span>Bugün ödenecek</span><b>₺0</b></div>
+          </div>
+          <label class="check"><input type="checkbox" id="ack"> Yönetici parolamı kaybedersem şirket verilerinin kurtarılamayacağını anlıyorum.</label>
+          <div class="alert alert-danger" id="err2" role="alert" hidden></div>
+          <button class="btn btn-primary btn-lg btn-block" type="submit" id="submit"><span data-icon="lock"></span>Şirket hesabını oluştur</button>
+          <button class="btn btn-block" type="button" id="back">Geri</button>
+        </section>
+
+        <div class="alert alert-warn" id="no-crypto" hidden>
+          <span data-icon="alert"></span>
+          <div>Bu tarayıcı güvenli şifrelemeyi desteklemiyor ya da sayfa HTTPS üzerinden açılmamış.</div>
+        </div>
+        <p class="switch">Zaten hesabınız var mı? <a href="giris.html#yonetici">Yönetici girişi</a></p>
+      </form>
+    </div>
+  </main>
+</div>
+</body>
+</html>
