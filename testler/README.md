@@ -18,6 +18,8 @@ KALE_DATA=/tmp/k/kc PORT=8094 ./target/debug/kale &
 node testler/e2e/kart-ve-arama.js /tmp/k # 13 kontrol: uzun kategori etiketi taşması, kategorisiz kayıt araması
 KALE_DATA=/tmp/k/ki PORT=8095 ./target/debug/kale &
 node testler/e2e/diller.js /tmp/k        # 24 kontrol: EN/DE/ES sunucu hataları çevriliyor, hiçbir sayfa taşmıyor
+KALE_DATA=/tmp/k/km PORT=8096 ./target/debug/kale &
+node testler/e2e/mesajlar.js /tmp/k      # 18 kontrol: yazma, yanıtlama, rozet, canlı yenileme, silme yetkileri, şifreleme, sel koruması
 ```
 
 ## 22 Kasım 2026: 9 ajanlı test

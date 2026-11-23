@@ -50,6 +50,20 @@ pub fn open(path: &str) -> rusqlite::Result<Connection> {
             reader       TEXT NOT NULL,
             PRIMARY KEY (item_id, reader)
         );
+
+        -- Şirket içi mesajlar ve yanıtlar (içerik şifreli; sunucu yalnızca kimin ne zaman yazdığını bilir)
+        CREATE TABLE IF NOT EXISTS messages (
+            id           INTEGER PRIMARY KEY,
+            company_id   INTEGER NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+            parent_id    INTEGER REFERENCES messages(id) ON DELETE CASCADE,  -- boşsa konuşmayı başlatan mesaj
+            iv           TEXT NOT NULL,
+            ct           TEXT NOT NULL,
+            author       TEXT NOT NULL,
+            author_role  TEXT NOT NULL,
+            author_sess  TEXT NOT NULL,      -- yazanın oturumu (kendi mesajını silebilmesi için)
+            created_at   INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS messages_by_company ON messages(company_id, created_at);
         "#,
     )?;
     Ok(conn)

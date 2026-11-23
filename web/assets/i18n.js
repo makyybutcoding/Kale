@@ -177,7 +177,7 @@ export function mountLangSwitcher(host) {
   const wrap = document.createElement("label");
   wrap.className = "lang-switch";
   wrap.setAttribute("translate", "no");
-  wrap.innerHTML = `<span class="sr-only">Dil / Language</span><select aria-label="Dil / Language">${LANGS.map((l) => `<option value="${l.code}"${l.code === LANG ? " selected" : ""}>${l.code.toUpperCase()} · ${l.name}</option>`).join("")}</select>`;
+  wrap.innerHTML = `<span class="sr-only">Dil / Language</span><select aria-label="Dil / Language">${LANGS.map((l) => `<option value="${l.code}"${l.code === LANG ? " selected" : ""}>${l.name}</option>`).join("")}</select>`;
   wrap.querySelector("select").addEventListener("change", (e) => setLang(e.target.value));
   const theme = host.querySelector("[data-theme-toggle]");
   if (theme) theme.before(wrap); else host.prepend(wrap);

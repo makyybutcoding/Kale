@@ -60,6 +60,16 @@ Ortam değişkenleri:
 > Web Crypto yalnızca güvenli bağlamda çalışır: `localhost` veya **HTTPS**. Canlıda mutlaka
 > HTTPS arkasında (ör. Caddy / nginx) çalıştırın.
 
+## Mesajlar
+
+Panelde **Mesajlar** bölümü: herkes (personel ve yöneticiler) şirkete mesaj yazabilir ve her mesaja yanıt
+verebilir; yanıtlar konuşma olarak toplanır. Mesajlar uçtan uca şifrelidir (sunucu yalnızca kimin ne zaman
+yazdığını bilir). Kişi kendi mesajını, yöneticiler her mesajı silebilir; konuşmanın ilk mesajı silinirse yanıtları
+da silinir. Okunmamış mesaj rozeti, açıkken 6 saniyede bir yenileme ve oturum başına dakikada 20 mesaj sınırı var.
+
+Kişiye özel mesaj bilinçli olarak yok: personel kimliği şu an yalnızca yazılan ada dayandığı için başkası aynı adı
+yazıp özel mesajları okuyabilirdi. Mail ile giriş (gerçek hesaplar) gelince eklenecek.
+
 ## Roller
 
 | Rol | Nasıl olunur | Yapabilecekleri | Oturum |

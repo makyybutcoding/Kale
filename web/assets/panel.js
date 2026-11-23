@@ -23,11 +23,14 @@ const state = {
   vFilter: "Tümü",
   vSearch: "",
   showCode: true,
+  msgs: [],           // çözülmüş mesajlar (konuşmalar ve yanıtlar)
+  replyOpen: null,    // yanıt kutusu açık konuşma
+  drafts: {},         // yazılmakta olan mesajlar (ekran yenilense de kaybolmasın)
 };
 
 const TITLES = {
   genel: "Genel bakış", duyuru: "Duyurular", toplanti: "Toplantılar", veri: "Şirket verileri",
-  erisim: "Personel ve erişim", ayarlar: "Ayarlar",
+  erisim: "Personel ve erişim", ayarlar: "Ayarlar", mesaj: "Mesajlar",
 };
 const KIND_LABEL = { duyuru: "Duyuru", toplanti: "Toplantı", veri: "Veri" };
 const isOwner = () => state.me?.role === "owner";          // ana yönetici
@@ -349,7 +352,94 @@ function viewAyarlar() {
   </div>`;
 }
 
-const VIEWS = { genel: viewGenel, duyuru: viewDuyuru, toplanti: viewToplanti, veri: viewVeri, erisim: viewErisim, ayarlar: viewAyarlar };
+// ---------------------------------------------------------------------------
+// Mesajlar: herkes yazar ve yanıtlar; uçtan uca şifreli
+// ---------------------------------------------------------------------------
+
+const MSG_MAX = 4000;
+const seenKey = () => "kale.msgSeen." + nameKey(state.me.company);
+const getSeen = () => { try { return Number(localStorage.getItem(seenKey())) || 0; } catch { return 0; } };
+const setSeen = (id) => { try { localStorage.setItem(seenKey(), String(id)); } catch { /* yok */ } };
+
+async function loadMessages() {
+  if (!state.dk) { state.msgs = []; return; }
+  const { messages } = await api("/messages");
+  const out = [];
+  await Promise.all(messages.map(async (m) => {
+    try { out.push({ ...m, text: (await decryptItem(state.dk, { ...m, kind: "mesaj" })).text }); } catch { /* çözülemeyen atlanır */ }
+  }));
+  out.sort((a, b) => a.id - b.id);
+  state.msgs = out;
+}
+
+function unreadMsgs() {
+  const seen = getSeen();
+  return state.msgs.filter((m) => !m.mine && m.id > seen).length;
+}
+
+function threads() {
+  const roots = state.msgs.filter((m) => !m.parent_id).map((r) => ({ ...r, replies: state.msgs.filter((x) => x.parent_id === r.id) }));
+  const last = (t) => Math.max(t.id, ...t.replies.map((x) => x.id));
+  return roots.sort((a, b) => last(b) - last(a));
+}
+
+function msgRow(m, isReply) {
+  const role = m.author_role === "owner" || m.author_role === "admin" ? `<span class="tag tag-brand">${ROLE_LABEL[m.author_role]}</span>` : "";
+  const canDel = m.mine || isManager();
+  return `<div class="msg ${isReply ? "reply" : ""} ${m.mine ? "mine" : ""}">
+    <span class="av">${esc(initials(m.author))}</span>
+    <div class="msg-body">
+      <div class="msg-head"><b>${uc(m.author)}</b>${role}<span class="subtle">${esc(timeAgo(m.created_at))}</span>
+        ${canDel ? `<button class="msg-del" data-action="msg-del" data-mid="${m.id}" aria-label="Mesajı sil" title="Sil">${icon("trash")}</button>` : ""}</div>
+      <p class="msg-text">${uc(m.text)}</p>
+    </div>
+  </div>`;
+}
+
+function composer(parentId) {
+  const key = parentId ? "r" + parentId : "new";
+  return `<div class="composer ${parentId ? "small" : ""}">
+    <textarea class="textarea" data-draft="${key}" maxlength="${MSG_MAX}" rows="${parentId ? 2 : 3}" placeholder="${parentId ? "Yanıtınızı yazın…" : "Herkese bir mesaj yazın…"}" aria-label="${parentId ? "Yanıt" : "Yeni mesaj"}">${esc(state.drafts[key] || "")}</textarea>
+    <div class="composer-foot"><span class="e2e-note">${icon("lock")}Uçtan uca şifreli</span>
+      <span class="subtle kbd-hint">Ctrl + Enter</span>
+      <button class="btn btn-primary btn-sm" data-action="msg-send" data-parent="${parentId || ""}">${icon("arrow")}${parentId ? "Yanıtla" : "Gönder"}</button></div>
+  </div>`;
+}
+
+function viewMesaj() {
+  if (!state.dk) return noKeyView();
+  const list = threads();
+  // Bu ekran açıkken gelen mesajlar okunmuş sayılır
+  const maxId = state.msgs.reduce((a, m) => Math.max(a, m.id), 0);
+  if (maxId > getSeen()) setSeen(maxId);
+  const items = list.map((t) => `<article class="card thread">
+      ${msgRow(t, false)}
+      ${t.replies.length ? `<div class="replies">${t.replies.map((r) => msgRow(r, true)).join("")}</div>` : ""}
+      ${state.replyOpen === t.id ? composer(t.id)
+        : `<button class="link-btn reply-btn" data-action="msg-reply" data-mid="${t.id}">${icon("chat")}${t.replies.length ? `Yanıtla · ${t.replies.length} yanıt` : "Yanıtla"}</button>`}
+    </article>`).join("");
+  return `<div class="page-head"><div><h2>Mesajlar</h2><p>Şirket içi konuşmalar. Herkes yazabilir ve yanıtlayabilir; mesajlar uçtan uca şifreli.</p></div></div>
+    <div class="card composer-card">${composer(null)}</div>
+    <div class="threads">${items || emptyState("chat", "Henüz mesaj yok", "İlk mesajı siz yazın; ekipteki herkes görüp yanıtlayabilir.")}</div>`;
+}
+
+async function sendMessage(parentId) {
+  const key = parentId ? "r" + parentId : "new";
+  const ta = document.querySelector(`[data-draft="${key}"]`);
+  const text = (ta ? ta.value : state.drafts[key] || "").trim();
+  if (!text) { toast("Lütfen bir mesaj yazın.", "err"); ta?.focus(); return; }
+  if (text.length > MSG_MAX) { toast("Mesaj çok uzun.", "err"); return; }
+  const payload = await encryptItem(state.dk, "mesaj", { text });
+  await api("/messages", { method: "POST", body: { iv: payload.iv, ct: payload.ct, parent_id: parentId ? Number(parentId) : null } });
+  delete state.drafts[key];
+  if (parentId) state.replyOpen = Number(parentId);
+  await loadMessages();
+  render();
+  const again = document.querySelector(`[data-draft="${key}"]`);
+  if (again && parentId) again.focus();
+}
+
+const VIEWS = { genel: viewGenel, duyuru: viewDuyuru, toplanti: viewToplanti, veri: viewVeri, mesaj: viewMesaj, erisim: viewErisim, ayarlar: viewAyarlar };
 
 function render() {
   if ((state.view === "erisim" && !isManager()) || (state.view === "ayarlar" && !isOwner())) state.view = "genel";
@@ -358,6 +448,8 @@ function render() {
   document.title = `${TITLES[state.view]} — ${state.me.company} · Kale`;
   const u = unread().length;
   document.querySelectorAll(".js-unread").forEach((el) => { el.hidden = !u; el.textContent = u; });
+  const um = state.view === "mesaj" ? 0 : unreadMsgs();
+  document.querySelectorAll(".js-msg-unread").forEach((el) => { el.hidden = !um; el.textContent = um > 99 ? "99+" : um; });
   content.innerHTML = `<div class="view">${VIEWS[state.view]()}</div>`;
   paintCountdown();
 }
@@ -587,6 +679,22 @@ document.addEventListener("click", async (e) => {
 
   switch (t.dataset.action) {
     case "logout": return logout();
+    case "msg-reply": { state.replyOpen = Number(t.dataset.mid); render(); document.querySelector(`[data-draft="r${t.dataset.mid}"]`)?.focus(); return; }
+    case "msg-send": {
+      setBusy(t, true);
+      try { await sendMessage(t.dataset.parent); }
+      catch (ex) { toast(ex.message, "err"); setBusy(t, false); }
+      return;
+    }
+    case "msg-del": {
+      const id = Number(t.dataset.mid);
+      const m = state.msgs.find((x) => x.id === id);
+      const isRoot = m && !m.parent_id;
+      if (!(await confirmDialog("Mesaj silinsin mi?", isRoot ? "Mesaj ve altındaki tüm yanıtlar herkes için silinir." : "Yanıt herkes için silinir.", "Sil"))) return;
+      try { await api(`/messages/${id}`, { method: "DELETE" }); await loadMessages(); toast("Mesaj silindi"); render(); }
+      catch (ex) { toast(ex.message, "err"); }
+      return;
+    }
     case "copy-code": return state.code && copyText(state.code.code, "Şirket şifresi kopyalandı");
     case "toggle-code": state.showCode = !state.showCode; return render();
     case "copy-invite": return state.dk && copyText(inviteLink(state.me.company, state.dk), "Davet bağlantısı kopyalandı");
@@ -650,6 +758,16 @@ document.addEventListener("click", async (e) => {
       }
       catch (ex) { toast(ex.message, "err"); }
     }
+  }
+});
+
+// Yazılan mesaj, ekran yenilense de kaybolmasın; Ctrl/Cmd + Enter gönderir
+document.addEventListener("input", (e) => { if (e.target.dataset?.draft) state.drafts[e.target.dataset.draft] = e.target.value; });
+document.addEventListener("keydown", (e) => {
+  const key = e.target.dataset?.draft;
+  if (key && e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+    e.preventDefault();
+    e.target.closest(".composer")?.querySelector('[data-action="msg-send"]')?.click();
   }
 });
 
@@ -721,7 +839,7 @@ function bansSection() {
 }
 
 async function refreshAll() {
-  const jobs = [loadItems()];
+  const jobs = [loadItems(), loadMessages()];
   if (isManager()) jobs.push(refreshSessions());
   await Promise.all(jobs);
 }
@@ -785,8 +903,10 @@ async function init() {
         location.reload();
         return;
       }
+      const msgBefore = unreadMsgs();
       await refreshAll();
       if (state.items.length > before && !isManager()) toast("Yeni içerik var");
+      if (state.view !== "mesaj" && unreadMsgs() > msgBefore) toast("Yeni mesaj var");
       const ae = document.activeElement;
       const typing = ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.isContentEditable);
       if (!typing) render();
@@ -794,6 +914,18 @@ async function init() {
       if (ex.status === 401) location.href = "giris.html";
     }
   }, 30000);
+
+  // Mesajlar ekranı açıkken konuşma daha sık yenilenir
+  setInterval(async () => {
+    if (state.view !== "mesaj" || document.hidden || document.querySelector("dialog[open]")) return;
+    try {
+      const n = state.msgs.length;
+      await loadMessages();
+      const ae = document.activeElement;
+      const typing = ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA");
+      if (state.msgs.length !== n && !typing) render();
+    } catch { /* bir sonraki turda */ }
+  }, 6000);
 }
 
 init();

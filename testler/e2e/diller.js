@@ -4,7 +4,7 @@ const ok = (c, m) => console.log((c ? 'GEÇTİ ' : 'KALDI ') + m);
   const b = await chromium.launch(); const errs = [];
   const ctx = async (lang, opt = {}) => { const c = await b.newContext({ viewport: { width: 1366, height: 900 }, ...opt }); await c.addInitScript((l) => localStorage.setItem('kale.lang', l), lang); const p = await c.newPage(); p.on('pageerror', e => errs.push(lang + ': ' + e)); return p; };
   // Sunucu hataları ekranda çevriliyor mu?
-  for (const [lang, rx1, rx2] of [['en', /attempts left/, /blocked for 30 minutes/], ['de', /Noch 2 Versuche|Noch 1 Versuche/, /für 30 Minuten gesperrt/], ['es', /Te quedan/, /durante 30 minutos/]]) {
+  for (const [lang, rx1, rx2] of [['en', /\b1 attempt left\b/, /blocked for 30 minutes/], ['de', /Noch 1 Versuch,/, /für 30 Minuten gesperrt/], ['es', /Te queda 1 intento/, /durante 30 minutos/]]) {
     const p = await ctx(lang);
     await p.goto(B + 'giris.html'); await p.waitForTimeout(400);
     await p.fill('#s-company', 'Yok Böyle Şirket ' + lang); await p.fill('#s-name', 'Deneme Kişi');

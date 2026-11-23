@@ -222,6 +222,29 @@
       if (!manager && !mem.acks.some((a) => a.item_id === id && a.reader === reader)) mem.acks.push({ item_id: id, reader });
       return ok({ ok: true });
     }
+    // Mesajlar
+    if (method === "GET" && path === "/messages") {
+      return ok({ messages: (mem.messages || []).filter((x) => x.company_id === co.id).map((x) => ({
+        id: x.id, parent_id: x.parent_id, iv: x.iv, ct: x.ct, author: x.author, author_role: x.author_role, mine: x.author_sess === s.token, created_at: x.created_at })) });
+    }
+    if (method === "POST" && path === "/messages") {
+      mem.messages = mem.messages || [];
+      if (body.parent_id) {
+        const root = mem.messages.find((x) => x.id === body.parent_id && x.company_id === co.id);
+        if (!root) return err(404, "Yanıtlanan mesaj bulunamadı.");
+        if (root.parent_id) return err(400, "Yanıtlar konuşmanın ilk mesajına verilir.");
+      }
+      const id = mem.seq++;
+      mem.messages.push({ id, company_id: co.id, parent_id: body.parent_id || null, iv: body.iv, ct: body.ct, author: s.display_name, author_role: s.role, author_sess: s.token, created_at: now() });
+      return ok({ ok: true, id });
+    }
+    const mm = path.match(/^\/messages\/(\d+)$/);
+    if (method === "DELETE" && mm) {
+      const id = Number(mm[1]); const x = (mem.messages || []).find((y) => y.id === id && y.company_id === co.id);
+      if (!x) return err(404, "Mesaj bulunamadı.");
+      if (x.author_sess !== s.token && !manager) return err(403, "Yalnızca kendi mesajınızı silebilirsiniz.");
+      mem.messages = mem.messages.filter((y) => y.id !== id && y.parent_id !== id); return ok({ ok: true });
+    }
     return err(404, "Bulunamadı.");
   }
 

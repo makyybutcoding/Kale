@@ -48,6 +48,7 @@ const KINDS: [&str; 3] = ["duyuru", "toplanti", "veri"];
 
 #[derive(Clone)]
 struct AppState {
+    msg_rate: Arc<Mutex<HashMap<String, (u64, u32)>>>, // oturum -> (dakika, mesaj sayısı)
     db: Arc<Mutex<Connection>>,
     server_key: Arc<[u8; 32]>,
     limiter: Arc<Mutex<Limiter>>,
@@ -841,6 +842,117 @@ async fn delete_item(
     Ok(Json(json!({ "ok": true })))
 }
 
+// ---------------------------------------------------------------------------
+// Mesajlar: herkes yazar, herkes yanıtlar; içerik şirket anahtarıyla şifreli
+// ---------------------------------------------------------------------------
+
+const MAX_MSG_CT: usize = 64 * 1024;
+const MSG_PER_MINUTE: u32 = 20;
+
+async fn list_messages(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<Value>> {
+    let s = require_session(&state, &headers)?;
+    let conn = state.db.lock().unwrap();
+    // Son 300 konuşma ve bunların tüm yanıtları
+    let mut stmt = conn.prepare(
+        "SELECT id, parent_id, iv, ct, author, author_role, author_sess, created_at FROM messages
+         WHERE company_id = ?1 AND (
+           (parent_id IS NULL AND id IN (SELECT id FROM messages WHERE company_id = ?1 AND parent_id IS NULL ORDER BY id DESC LIMIT 300))
+           OR parent_id IN (SELECT id FROM messages WHERE company_id = ?1 AND parent_id IS NULL ORDER BY id DESC LIMIT 300))
+         ORDER BY id",
+    )?;
+    let rows = stmt
+        .query_map(params![s.company_id], |r| {
+            Ok(json!({
+                "id": r.get::<_, i64>(0)?,
+                "parent_id": r.get::<_, Option<i64>>(1)?,
+                "iv": r.get::<_, String>(2)?,
+                "ct": r.get::<_, String>(3)?,
+                "author": r.get::<_, String>(4)?,
+                "author_role": r.get::<_, String>(5)?,
+                "mine": r.get::<_, String>(6)? == s.hash,
+                "created_at": r.get::<_, i64>(7)?,
+            }))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(Json(json!({ "messages": rows })))
+}
+
+#[derive(Deserialize)]
+struct NewMessage {
+    iv: String,
+    ct: String,
+    parent_id: Option<i64>,
+}
+
+async fn create_message(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<NewMessage>,
+) -> ApiResult<Json<Value>> {
+    let s = require_session(&state, &headers)?;
+    if !b64_len_ok(&req.iv, 12, 12) || req.ct.len() > MAX_MSG_CT || !b64_len_ok(&req.ct, 17, MAX_MSG_CT) {
+        return Err(bad("Mesaj geçersiz veya çok uzun."));
+    }
+    // Sel koruması: oturum başına dakikada en fazla 20 mesaj
+    {
+        let minute = otp::now() / 60;
+        let mut rate = state.msg_rate.lock().unwrap();
+        let e = rate.entry(s.hash.clone()).or_insert((minute, 0));
+        if e.0 != minute {
+            *e = (minute, 0);
+        }
+        if e.1 >= MSG_PER_MINUTE {
+            return Err(AppError(StatusCode::TOO_MANY_REQUESTS, "Çok hızlı mesaj gönderiyorsunuz. Biraz bekleyip tekrar deneyin."));
+        }
+        e.1 += 1;
+        if rate.len() > 50_000 {
+            rate.retain(|_, (m, _)| *m == minute);
+        }
+    }
+    let conn = state.db.lock().unwrap();
+    if let Some(pid) = req.parent_id {
+        // Yanıt, aynı şirketteki bir konuşmanın ilk mesajına verilir (yanıta yanıt da o konuşmaya eklenir)
+        let root: Option<Option<i64>> = conn
+            .query_row(
+                "SELECT parent_id FROM messages WHERE id = ?1 AND company_id = ?2",
+                params![pid, s.company_id],
+                |r| r.get(0),
+            )
+            .optional()?;
+        match root {
+            None => return Err(AppError(StatusCode::NOT_FOUND, "Yanıtlanan mesaj bulunamadı.")),
+            Some(Some(_)) => return Err(bad("Yanıtlar konuşmanın ilk mesajına verilir.")),
+            Some(None) => {}
+        }
+    }
+    conn.execute(
+        "INSERT INTO messages (company_id, parent_id, iv, ct, author, author_role, author_sess, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        params![s.company_id, req.parent_id, req.iv, req.ct, s.display_name, s.role, s.hash, otp::now() as i64],
+    )?;
+    Ok(Json(json!({ "ok": true, "id": conn.last_insert_rowid() })))
+}
+
+/// Kişi kendi mesajını (bu cihazdaki oturumundan) silebilir; yöneticiler her mesajı silebilir.
+/// Konuşmanın ilk mesajı silinirse yanıtları da silinir.
+async fn delete_message(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> ApiResult<Json<Value>> {
+    let s = require_session(&state, &headers)?;
+    let conn = state.db.lock().unwrap();
+    let owner: Option<String> = conn
+        .query_row("SELECT author_sess FROM messages WHERE id = ?1 AND company_id = ?2", params![id, s.company_id], |r| r.get(0))
+        .optional()?;
+    let owner = owner.ok_or(AppError(StatusCode::NOT_FOUND, "Mesaj bulunamadı."))?;
+    if owner != s.hash && !s.is_manager() {
+        return Err(AppError(StatusCode::FORBIDDEN, "Yalnızca kendi mesajınızı silebilirsiniz."));
+    }
+    conn.execute("DELETE FROM messages WHERE id = ?1 OR parent_id = ?1", params![id])?;
+    Ok(Json(json!({ "ok": true })))
+}
+
 async fn ack_item(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -931,6 +1043,7 @@ async fn main() {
         db: Arc::new(Mutex::new(conn)),
         server_key: Arc::new(load_server_key(&data_dir)),
         limiter: Arc::new(Mutex::new(Limiter::default())),
+        msg_rate: Arc::new(Mutex::new(HashMap::new())),
         secure_cookie: std::env::var("KALE_SECURE").as_deref() == Ok("1"),
     };
 
@@ -953,6 +1066,8 @@ async fn main() {
         .route("/items", get(list_items).post(create_item))
         .route("/items/{id}", delete(delete_item))
         .route("/items/{id}/ack", post(ack_item))
+        .route("/messages", get(list_messages).post(create_message))
+        .route("/messages/{id}", delete(delete_message))
         .layer(SetResponseHeaderLayer::overriding(header::CACHE_CONTROL, HeaderValue::from_static("no-store")));
 
     let csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; \
