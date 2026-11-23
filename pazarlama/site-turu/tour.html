@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Kale Site Turu</title>
+<!-- Domain alınana kadar "TEST SÜRÜMÜ" gösterilir; yayına geçince alt bilgi ve kapanıştaki metni domainle değiştirin. -->
 <link rel="stylesheet" href="../../web/assets/fonts.css">
 <style>
   :root { --stone:#eceee8; --paper:#fbfbf8; --ink:#15181d; --ink2:#4a4f57; --cobalt:#2238b8; --teal:#3fc7b8;
@@ -33,6 +34,8 @@
   /* Alt imza */
   #foot { position: absolute; left: 0; right: 0; bottom: 70px; display: flex; justify-content: center; align-items: center; gap: 16px; font-family: var(--mono); font-size: 26px; color: var(--ink2); letter-spacing: 1px; }
   #foot svg { width: 40px; height: 40px; }
+  .betatag { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: 3px; color: var(--ink); }
+  .betatag i { width: 12px; height: 12px; border-radius: 50%; background: #f0b23a; box-shadow: 0 0 0 5px rgba(240,178,58,.25); }
 
   /* Açılış ve kapanış */
   .full { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; text-align: center; gap: 34px; z-index: 20; }
@@ -54,7 +57,7 @@
   <div id="cap"><p id="eb"></p><h1 id="tx"></h1></div>
   <div id="phone"><canvas id="screen" width="780" height="1688"></canvas><div id="notch"></div></div>
   <div id="tap"></div>
-  <div id="foot"><svg viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#2238B8"/><path fill="#FBFBF8" fill-rule="evenodd" d="LOGO"/></svg>kaleyonetim.com.tr</div>
+  <div id="foot"><svg viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#2238B8"/><path fill="#FBFBF8" fill-rule="evenodd" d="LOGO"/></svg><span class="betatag"><i></i>TEST SÜRÜMÜ</span></div>
 
   <section class="full" id="intro"><div class="tile-w"></div>
     <div class="mk" id="i-mk"><svg viewBox="0 0 100 100"><path fill="#2238B8" fill-rule="evenodd" d="LOGO"/></svg></div>
@@ -64,8 +67,8 @@
   <section class="full" id="outro"><div class="tile-w"></div>
     <div class="mk" id="o-mk"><svg viewBox="0 0 100 100"><path fill="#2238B8" fill-rule="evenodd" d="LOGO"/></svg></div>
     <p class="big" id="o-t">Şirketin konuşmaları<br>şirkette kalsın.</p>
-    <p id="o-p"><span class="pill">₺49 / ay · 14 gün ücretsiz</span></p>
-    <p class="url" id="o-u">kaleyonetim.com.tr</p>
+    <p id="o-p"><span class="pill">₺49 / ay · planlanan fiyat</span></p>
+    <p class="url" id="o-u">Test aşamasında · Çok yakında</p>
   </section>
   <div class="grain"></div>
 </div>

@@ -81,6 +81,19 @@ hesaba konduğu için aynı ofisteki diğer kişiler etkilenmez. Başkası bir h
 yönetici *Personel ve erişim* ekranından engeli kaldırabilir (ana yönetici girişi engeli dahil). Farklı adlarla art
 arda denemelere karşı şirket başına 5 dakikada en fazla 40 hatalı deneme sınırı da vardır.
 
+## Diller
+
+Türkçe, English, Deutsch, Español. Dil tarayıcıdan seçilir (Türkçe tarayıcı → Türkçe, diğerleri → desteklenen
+dil ya da İngilizce); her sayfadaki dil seçicisiyle değiştirilebilir ve hatırlanır.
+
+- Sayfalar ve kod **Türkçe** yazılır; `web/assets/i18n.js` ekranda beliren her Türkçe metni (sonradan eklenenler,
+  pencereler, bildirimler, sunucu hata mesajları dahil) seçili dile çevirir. Tarih ve saatler de o dilde biçimlenir.
+- Sözlük: `araclar/sozluk.py` (dört dil yan yana) → `python3 araclar/sozluk.py` ile `web/assets/i18n/*.json` üretilir.
+- `{n}` gibi değişken parçalı metinler kalıp olarak eşlenir (ör. `"{n} kişi okudu"`).
+- **Kullanıcının yazdığı içerik** (duyuru metni, kişi ve şirket adı) `translate="no"` ile işaretlidir, asla çevrilmez.
+- Yeni bir metin eklediğinizde sözlüğe de ekleyin; eksik kalan metin Türkçe görünür. `testler/e2e/diller.js` ve
+  sitenin her dilde gezilip Türkçe kalan metin aranması bu açığı yakalamak içindir.
+
 ## Sayfalar
 
 - `/` — tanıtım sitesi (nasıl çalışır, özellikler, güvenlik, fiyatlar, SSS)

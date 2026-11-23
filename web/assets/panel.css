@@ -334,3 +334,5 @@ body { min-height: 100dvh; }
 /* Okuma penceresi başlığı: uzun etiket kapatma düğmesini dışarı itmesin */
 #reader-tag { flex: 1 1 auto; min-width: 0; }
 .modal-head .icon-btn { flex: none; }
+/* Etiketin içindeki kullanıcı metni de "…" ile kısalsın */
+.record .tag bdi, #reader-tag .tag bdi { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

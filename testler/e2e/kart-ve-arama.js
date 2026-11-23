@@ -1,7 +1,9 @@
 const { chromium } = require('playwright'); const S = process.argv[2], B = 'http://localhost:8094/';
 const ok = (c, m) => console.log((c ? 'GEÇTİ ' : 'KALDI ') + m);
 (async () => {
-  const b = await chromium.launch(); const errs = [];
+  const b = await chromium.launch();
+  // Testler Türkçe metinlerle yazıldı: tarayıcı dili Türkçe olsun (site dili tarayıcıdan seçiliyor)
+  { const nc = b.newContext.bind(b); b.newContext = (o = {}) => nc({ locale: 'tr-TR', ...o }); } const errs = [];
   const o = await (await b.newContext({ viewport: { width: 1366, height: 900 } })).newPage(); o.on('pageerror', e => errs.push(String(e)));
   await o.goto(B + 'kayit.html'); await o.fill('#company', 'Kart A.Ş.'); await o.fill('#pass', 'Kart-Parola-2026'); await o.fill('#pass2', 'Kart-Parola-2026');
   await o.click('#next'); await o.check('#ack'); await o.click('#submit'); await o.waitForURL('**/panel.html**', { timeout: 30000 }); await o.waitForTimeout(800);

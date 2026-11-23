@@ -1,4 +1,6 @@
 // Kale — ortak yardımcılar: API, ikonlar, bildirimler, tema.
+import { LANG, LOCALE, mountLangSwitcher } from "./i18n.js";
+export { LANG, LOCALE, mountLangSwitcher };
 
 export async function api(path, { method = "GET", body } = {}) {
   const res = await fetch("/api" + path, {
@@ -140,7 +142,7 @@ export function setBusy(btn, busy, label) {
   }
 }
 
-const rtf = new Intl.RelativeTimeFormat("tr", { numeric: "auto" });
+const rtf = new Intl.RelativeTimeFormat(LANG, { numeric: "auto" });
 export function timeAgo(unix) {
   const diff = unix - Date.now() / 1000;
   const abs = Math.abs(diff);
@@ -148,7 +150,7 @@ export function timeAgo(unix) {
   if (abs < 3600) return rtf.format(Math.round(diff / 60), "minute");
   if (abs < 86400) return rtf.format(Math.round(diff / 3600), "hour");
   if (abs < 86400 * 7) return rtf.format(Math.round(diff / 86400), "day");
-  return new Date(unix * 1000).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
+  return new Date(unix * 1000).toLocaleDateString(LOCALE, { day: "numeric", month: "long", year: "numeric" });
 }
 
 initTheme();

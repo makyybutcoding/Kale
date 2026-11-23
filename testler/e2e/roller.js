@@ -2,7 +2,9 @@ const { chromium } = require('playwright');
 const S = process.argv[2];
 const ok = (c, m) => { console.log((c ? 'GEÇTİ ' : 'KALDI ') + m); if (!c) process.exitCode = 1; };
 (async () => {
-  const b = await chromium.launch(); const errs = [];
+  const b = await chromium.launch();
+  // Testler Türkçe metinlerle yazıldı: tarayıcı dili Türkçe olsun (site dili tarayıcıdan seçiliyor)
+  { const nc = b.newContext.bind(b); b.newContext = (o = {}) => nc({ locale: 'tr-TR', ...o }); } const errs = [];
   const page = async () => { const p = await (await b.newContext({ viewport: { width: 1366, height: 900 } })).newPage(); p.on('pageerror', e => errs.push(String(e))); return p; };
   const confirm = async (p) => { await p.waitForSelector('#confirm[open]'); await p.click('#confirm-yes'); await p.waitForTimeout(500); };
   const o = await page();

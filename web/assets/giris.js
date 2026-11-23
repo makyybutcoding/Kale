@@ -1,6 +1,7 @@
-import { api, hydrateIcons, bindThemeButtons, setBusy, icon } from "./common.js";
+import { api, hydrateIcons, bindThemeButtons, setBusy, icon, mountLangSwitcher } from "./common.js";
 import { cryptoAvailable, parseInvite, saveDk, fingerprint, ownerDerive, unwrapDk, b64 } from "./crypto.js";
 
+mountLangSwitcher(document.querySelector(".auth-top"));
 hydrateIcons();
 bindThemeButtons();
 

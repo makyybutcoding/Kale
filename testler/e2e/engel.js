@@ -4,6 +4,8 @@ const ok = (c, m) => console.log((c ? 'GEÇTİ ' : 'KALDI ') + m);
 const sql = (q) => execSync(`python3 -c "import sqlite3;c=sqlite3.connect('${S}/kb/kale.db');r=c.execute(\\"${q}\\").fetchall();c.commit();print(r)"`).toString().trim();
 (async () => {
   const b = await chromium.launch();
+  // Testler Türkçe metinlerle yazıldı: tarayıcı dili Türkçe olsun (site dili tarayıcıdan seçiliyor)
+  { const nc = b.newContext.bind(b); b.newContext = (o = {}) => nc({ locale: 'tr-TR', ...o }); }
   const o = await (await b.newContext({ viewport: { width: 1366, height: 900 } })).newPage();
   await o.goto(B + 'kayit.html'); await o.fill('#company', 'Engel A.Ş.'); await o.fill('#pass', 'Engel-Parola-2026'); await o.fill('#pass2', 'Engel-Parola-2026');
   await o.click('#next'); await o.check('#ack'); await o.click('#submit'); await o.waitForURL('**/panel.html**', { timeout: 30000 }); await o.waitForTimeout(800);

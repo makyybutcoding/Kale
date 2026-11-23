@@ -1,8 +1,9 @@
-import { api, hydrateIcons, bindThemeButtons, icon, esc, toast, copyText, setBusy, timeAgo } from "./common.js";
+import { api, hydrateIcons, bindThemeButtons, icon, esc, toast, copyText, setBusy, timeAgo, LOCALE, mountLangSwitcher } from "./common.js";
 import {
   cryptoAvailable, loadDk, saveDk, forgetDk, fingerprint, inviteLink, parseInvite, encryptItem, decryptItem, nameKey,
 } from "./crypto.js";
 
+mountLangSwitcher(document.querySelector(".topbar"));
 hydrateIcons();
 bindThemeButtons();
 
@@ -31,8 +32,10 @@ const TITLES = {
 const KIND_LABEL = { duyuru: "Duyuru", toplanti: "Toplantı", veri: "Veri" };
 const isOwner = () => state.me?.role === "owner";          // ana yönetici
 const isManager = () => isOwner() || state.me?.role === "admin"; // ana yönetici veya yönetici
+// Kullanıcının yazdığı içerik (başlık, metin, ad, şirket): çeviri katmanı buna dokunmaz
+const uc = (x) => `<bdi translate="no">${esc(x)}</bdi>`; // "user content"
 const ROLE_LABEL = { owner: "Ana yönetici", admin: "Yönetici", staff: "Personel" };
-const initials = (s) => s.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toLocaleUpperCase("tr-TR") || "?";
+const initials = (s) => s.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toLocaleUpperCase(LOCALE) || "?";
 
 // ---------------------------------------------------------------------------
 // Veri
@@ -72,9 +75,9 @@ const unread = () => isManager() ? [] : byKind("duyuru").filter((i) => !i.read_b
 // Biçimlendirme
 // ---------------------------------------------------------------------------
 
-const fmtDate = (d) => d.toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long" });
-const fmtTime = (d) => d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
-const monthShort = (d) => d.toLocaleDateString("tr-TR", { month: "short" }).replace(".", "");
+const fmtDate = (d) => d.toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "long" });
+const fmtTime = (d) => d.toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" });
+const monthShort = (d) => d.toLocaleDateString(LOCALE, { month: "short" }).replace(".", "");
 
 function relDay(d) {
   const today = new Date(); today.setHours(0, 0, 0, 0);
@@ -102,11 +105,11 @@ function announcementEntry(a) {
   return withDelete(`<button class="entry ${!isManager() && !a.read_by_me ? "unread" : ""}" data-open="${a.id}">
     <span class="ei ${imp ? "warn" : ""}">${icon("megaphone")}</span>
     <span class="body">
-      <h4>${esc(a.data.title)} ${imp ? '<span class="tag tag-warn">Önemli</span>' : ""}</h4>
-      <p>${esc(a.data.body)}</p>
+      <h4>${uc(a.data.title)} ${imp ? '<span class="tag tag-warn">Önemli</span>' : ""}</h4>
+      <p>${uc(a.data.body)}</p>
       <span class="meta">
         <span>${icon("clock")}${esc(timeAgo(a.created_at))}</span>
-        <span>${icon("users")}${esc(a.author)}</span>
+        <span>${icon("users")}${uc(a.author)}</span>
         ${isManager() ? `<span>${icon("eye")}${a.reads} kişi okudu</span>` : ""}
       </span>
     </span>
@@ -119,21 +122,21 @@ function meetingEntry(m) {
   return withDelete(`<button class="entry ${past ? "past" : ""}" data-open="${m.id}">
     <span class="date-tile"><small>${at ? esc(monthShort(at)) : "—"}</small><b>${at ? at.getDate() : "?"}</b></span>
     <span class="body">
-      <h4>${esc(m.data.title)} ${!past && at && relDay(at) === "Bugün" ? '<span class="tag tag-accent"><span class="dot"></span>Bugün</span>' : ""}${past ? '<span class="tag">Geçti</span>' : ""}</h4>
+      <h4>${uc(m.data.title)} ${!past && at && relDay(at) === "Bugün" ? '<span class="tag tag-accent"><span class="dot"></span>Bugün</span>' : ""}${past ? '<span class="tag">Geçti</span>' : ""}</h4>
       <span class="meta">
         ${at ? `<span>${icon("calendar")}${esc(relDay(at))}</span><span>${icon("clock")}${esc(fmtTime(at))} · ${esc(m.data.duration || 60)} dk</span>` : ""}
-        ${m.data.location ? `<span>${icon("pin")}${esc(m.data.location)}</span>` : ""}
+        ${m.data.location ? `<span>${icon("pin")}${uc(m.data.location)}</span>` : ""}
       </span>
-      ${m.data.agenda ? `<p>${esc(m.data.agenda)}</p>` : ""}
+      ${m.data.agenda ? `<p>${uc(m.data.agenda)}</p>` : ""}
     </span>
   </button>`, m);
 }
 
 function recordCard(r) {
   return withDelete(`<button class="card record" data-open="${r.id}">
-    <span class="tag tag-brand">${esc(r.data.category || "Genel")}</span>
-    <h4>${esc(r.data.title)}</h4>
-    <p>${esc(r.data.body)}</p>
+    <span class="tag tag-brand">${r.data.category ? uc(r.data.category) : "Genel"}</span>
+    <h4>${uc(r.data.title)}</h4>
+    <p>${uc(r.data.body)}</p>
     <span class="meta"><span>${esc(timeAgo(r.created_at))}</span><span>${icon("lock", "")}</span></span>
   </button>`, r);
 }
@@ -225,7 +228,7 @@ function viewGenel() {
   const greet = hour < 6 ? "İyi geceler" : hour < 12 ? "Günaydın" : hour < 18 ? "İyi günler" : "İyi akşamlar";
   return `${keyMismatchBanner()}
   <section class="card welcome">
-    <h2>${greet}, ${esc(state.me.display_name.split(" ")[0])}</h2>
+    <h2>${greet}, ${uc(state.me.display_name.split(" ")[0])}</h2>
     <p>${esc(state.me.company)} şirket kanalındasınız.</p>
     <div class="tags">
       <span class="tag ${u ? "tag-brand" : ""}">${icon("megaphone")}${u ? `${u} okunmamış duyuru` : "Tüm duyurular okundu"}</span>
@@ -303,7 +306,7 @@ function viewErisim() {
   const staffCount = state.sessions.filter((s) => s.role === "staff").length;
   const admins = state.sessions.filter((s) => s.role === "admin").length;
   const rows = state.sessions.map((s) => `<tr>
-    <td><span class="who"><span class="av ${s.role === "admin" ? "admin" : ""}">${esc(initials(s.display_name))}</span>${esc(s.display_name)}</span></td>
+    <td><span class="who"><span class="av ${s.role === "admin" ? "admin" : ""}">${esc(initials(s.display_name))}</span>${uc(s.display_name)}</span></td>
     <td>${s.role === "admin" ? `<span class="tag tag-brand">${icon("shield")}Yönetici</span>` : '<span class="tag">Personel</span>'}</td>
     <td>${Date.now() / 1000 - s.last_seen < 300 ? '<span class="tag tag-accent"><span class="dot"></span>Çevrimiçi</span>' : `<span class="muted">${esc(timeAgo(s.last_seen))}</span>`}</td>
     <td>${sessionActions(s)}</td>
@@ -501,24 +504,24 @@ function openItem(id) {
   let tag = "", body = "";
   if (it.kind === "duyuru") {
     tag = d.important ? '<span class="tag tag-warn">Önemli duyuru</span>' : '<span class="tag tag-brand">Duyuru</span>';
-    body = `<h3>${esc(d.title)}</h3>
-      <div class="meta"><span>${icon("users")}${esc(it.author)}</span><span>${icon("clock")}${esc(new Date(it.created_at * 1000).toLocaleString("tr-TR", { dateStyle: "long", timeStyle: "short" }))}</span>${isManager() ? `<span>${icon("eye")}${it.reads} kişi okudu</span>` : ""}</div>
-      <div class="text">${esc(d.body)}</div>`;
+    body = `<h3>${uc(d.title)}</h3>
+      <div class="meta"><span>${icon("users")}${uc(it.author)}</span><span>${icon("clock")}${esc(new Date(it.created_at * 1000).toLocaleString(LOCALE, { dateStyle: "long", timeStyle: "short" }))}</span>${isManager() ? `<span>${icon("eye")}${it.reads} kişi okudu</span>` : ""}</div>
+      <div class="text">${uc(d.body)}</div>`;
   } else if (it.kind === "toplanti") {
     const at = meetingTime(it);
     tag = '<span class="tag tag-accent">Toplantı</span>';
-    body = `<h3>${esc(d.title)}</h3>
+    body = `<h3>${uc(d.title)}</h3>
       <div class="facts">
         <div class="fact"><small>Tarih</small><b>${at ? esc(fmtDate(at)) : "—"}</b></div>
         <div class="fact"><small>Saat</small><b>${at ? esc(fmtTime(at)) : "—"} · ${esc(d.duration || 60)} dk</b></div>
-        <div class="fact"><small>Yer</small><b>${esc(d.location || "Belirtilmedi")}</b></div>
+        <div class="fact"><small>Yer</small><b>${d.location ? uc(d.location) : "Belirtilmedi"}</b></div>
       </div>
-      ${d.agenda ? `<div class="section-title" style="margin-top:22px">Gündem</div><div class="text" style="margin-top:0">${esc(d.agenda)}</div>` : ""}`;
+      ${d.agenda ? `<div class="section-title" style="margin-top:22px">Gündem</div><div class="text" style="margin-top:0">${uc(d.agenda)}</div>` : ""}`;
   } else {
-    tag = `<span class="tag tag-brand">${esc(d.category || "Genel")}</span>`;
-    body = `<h3>${esc(d.title)}</h3>
+    tag = `<span class="tag tag-brand">${d.category ? uc(d.category) : "Genel"}</span>`;
+    body = `<h3>${uc(d.title)}</h3>
       <div class="meta"><span>${icon("clock")}${esc(timeAgo(it.created_at))} eklendi</span></div>
-      <div class="text">${esc(d.body)}</div>`;
+      <div class="text">${uc(d.body)}</div>`;
   }
   $("reader-tag").innerHTML = tag;
   $("reader-body").innerHTML = body;
@@ -704,9 +707,9 @@ function bansSection() {
   if (!state.bans.length) return "";
   const rows = state.bans.map((b) => {
     const until = b.permanent ? '<span class="tag tag-danger">Kalıcı</span>'
-      : `<span class="muted">${esc(new Date(b.banned_until * 1000).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" }))}'e kadar</span>`;
+      : `<span class="muted">${esc(new Date(b.banned_until * 1000).toLocaleString(LOCALE, { dateStyle: "short", timeStyle: "short" }))}'e kadar</span>`;
     return `<tr>
-      <td><span class="who"><span class="av ban">${icon("lock")}</span>${esc(b.who)}</span></td>
+      <td><span class="who"><span class="av ban">${icon("lock")}</span>${uc(b.who)}</span></td>
       <td>${b.kind === "owner" ? '<span class="tag tag-warn">Yönetici girişi</span>' : '<span class="tag">Personel girişi</span>'}</td>
       <td>${b.level}. engel · ${esc(BAN_STEPS[Math.min(b.level, 6) - 1] || "")}<br>${until}</td>
       <td><div class="row-actions"><button class="btn btn-sm" data-action="unban" data-bid="${b.id}" data-who="${esc(b.who)}">${icon("refresh")}Engeli kaldır</button></div></td>

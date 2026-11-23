@@ -1,5 +1,9 @@
-import { hydrateIcons, bindThemeButtons, icon } from "./common.js";
+import { hydrateIcons, bindThemeButtons, icon, mountLangSwitcher } from "./common.js";
+import { tr } from "./i18n.js";
 
+mountLangSwitcher(document.querySelector(".nav-actions"));
+// Mühürdeki yazı çizimin (SVG) içinde; çeviri katmanı çizimlere girmediği için burada çevrilir
+document.querySelectorAll(".seal textPath").forEach((tp) => { tp.textContent = tr(tp.textContent); });
 hydrateIcons();
 bindThemeButtons();
 document.getElementById("year").textContent = new Date().getFullYear();
