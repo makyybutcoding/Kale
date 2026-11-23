@@ -323,3 +323,14 @@ body { min-height: 100dvh; }
   .btn-sm { --h: 40px; }
   .tabbar .count { top: 2px; left: calc(50% + 6px); }
 }
+
+/* Kartlardaki ve okuma penceresindeki kategori etiketi: tek satırda kalır ama kartı taşırmaz,
+   sığmayan kısım "…" ile kısalır (tam adı okuma penceresinde ve çip filtresinde görünür). */
+.record .tag, #reader-tag .tag {
+  display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 26px;
+}
+/* Filtre satırı ekrandan geniş olamaz; uzun kategori çipi "…" ile kısalır */
+.toolbar > * { min-width: 0; max-width: 100%; }
+/* Okuma penceresi başlığı: uzun etiket kapatma düğmesini dışarı itmesin */
+#reader-tag { flex: 1 1 auto; min-width: 0; }
+.modal-head .icon-btn { flex: none; }

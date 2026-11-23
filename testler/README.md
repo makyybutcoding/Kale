@@ -14,6 +14,8 @@ KALE_DATA=/tmp/k/kb PORT=8093 ./target/debug/kale &   # engel.js ve duzeltmeler.
 node testler/e2e/roller.js /tmp/k        # 15 kontrol: yönetici atama, yetki sınırları, çıkarma
 node testler/e2e/engel.js /tmp/k         # 24 kontrol: 30dk→1sa→3sa→1gün→1hafta→kalıcı, hesap bazlı
 node testler/e2e/duzeltmeler.js /tmp/k   # 18 kontrol: 22 Kasım testinde bulunan hataların düzeltmeleri
+KALE_DATA=/tmp/k/kc PORT=8094 ./target/debug/kale &
+node testler/e2e/kart-ve-arama.js /tmp/k # 13 kontrol: uzun kategori etiketi taşması, kategorisiz kayıt araması
 ```
 
 ## 22 Kasım 2026: 9 ajanlı test

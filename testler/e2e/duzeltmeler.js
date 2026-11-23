@@ -12,7 +12,7 @@ const ok = (c, m) => console.log((c ? 'GEÇTİ ' : 'KALDI ') + m);
   await compose('duyuru', async () => { await o.fill('#f-title', 'W'.repeat(140)); await o.fill('#f-body', 'Z'.repeat(5000)); });
   await o.click('[data-view=toplanti]'); await o.waitForTimeout(300);
   ok(await o.locator('.entry', { hasText: 'Gelecek toplantı' }).count() === 1, 'gelecek toplantı yalnızca bir kez listeleniyor (geçmişte yok)');
-  ok(await o.locator('text=Geçmiş toplantılar').count() === 0, '"Geçmiş toplantılar" bölümü boş olduğu için görünmüyor');
+  ok(await o.locator('.section-title', { hasText: 'Geçmiş toplantılar' }).count() === 0, '"Geçmiş toplantılar" bölümü boş olduğu için görünmüyor');
   await o.click('[data-view=veri]'); await o.waitForTimeout(300);
   for (const q of ['iban', 'IBAN', 'İBAN', 'ıban']) { await o.fill('#v-search', q); await o.waitForTimeout(150); ok(await o.locator('.record', { hasText: 'Banka bilgisi' }).count() === 1, `arama "${q}" → "IBAN" bulundu`); }
   await o.fill('#v-search', '');
