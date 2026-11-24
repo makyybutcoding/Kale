@@ -1,5 +1,7 @@
 # Sunucuya kurulum
 
+> **Oracle Cloud (ücretsiz) için adım adım rehber: [ORACLE.md](ORACLE.md)** — tek komut: `sudo bash dagitim/oracle-kur.sh`
+
 Kale tek bir Rust programı ve bir SQLite dosyasıdır. Bunun için ayrı bir veritabanı servisi
 (Supabase, Firebase vb.) gerekmez; en küçük bir Linux sanal sunucu (VPS) yeter.
 
