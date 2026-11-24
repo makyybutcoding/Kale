@@ -65,8 +65,8 @@
   const banOf = (k) => (mem.bans = mem.bans || []).find((b) => b.key === k);
   function banResp(b) {
     if (!b) return null;
-    if (b.banned_until === -1) return err(429, "Çok fazla hatalı deneme. Bu hesap kalıcı olarak engellendi. Şirket yöneticinizden engeli kaldırmasını isteyin.");
-    if (b.banned_until > now()) return err(429, `Çok fazla hatalı deneme. Bu hesap ${durTr(b.banned_until - now())} süreyle engellendi.`);
+    if (b.banned_until === -1) return err(429, "Bu hesap kalıcı olarak engellendi. Şirket yöneticinizden engeli kaldırmasını isteyin.");
+    if (b.banned_until > now()) return err(429, `Bu hesap ${durTr(b.banned_until - now())} süreyle engellendi.`);
     return null;
   }
   function badAttempt(k, kind, co, who, msg) {
@@ -145,7 +145,8 @@
       return ok({ code: String(await codeFor(co)).padStart(6, "0"), period: co.period, remaining: co.period - (now() % co.period) });
     }
     if (method === "PUT" && path === "/settings") {
-      if (!owner) return needOwner();
+      if (!manager) return needManager();
+      if (body.period && !owner) return err(403, "Yenilenme sıklığını yalnızca ana yönetici değiştirebilir.");
       if (body.period) co.period = body.period;
       if (body.rotate_secret) co.otp_secret = newSecret();
       return ok({ ok: true });
@@ -168,7 +169,15 @@
       if (!b) return err(404, "Engel bulunamadı.");
       mem.bans = mem.bans.filter((x) => x !== b); return ok({ ok: true });
     }
-    let sm = path.match(/^\/sessions\/([A-Za-z0-9]{16})(\/promote|\/demote)?$/);
+    if (method === "POST" && path === "/sessions/lockdown") {
+      if (!manager) return needManager();
+      co.otp_secret = newSecret();
+      const roles = owner ? ["staff", "admin"] : ["staff"];
+      const before = mem.sessions.length;
+      mem.sessions = mem.sessions.filter((x) => !(x.company_id === co.id && roles.includes(x.role) && x !== s));
+      return ok({ ok: true, revoked: before - mem.sessions.length });
+    }
+    let sm = path.match(/^\/sessions\/([A-Za-z0-9]{16})(\/promote|\/demote|\/ban)?$/);
     if (sm) {
       const target = findSess(sm[1]);
       if (!target) return err(404, "Oturum bulunamadı.");
@@ -181,6 +190,18 @@
         if (!owner) return needOwner();
         if (target.role !== "admin") return err(400, "Bu kişi zaten yönetici değil.");
         target.role = "staff"; target.expires_at = Math.min(target.expires_at, now() + STAFF_TTL); return ok({ ok: true });
+      }
+      if (method === "POST" && sm[2] === "/ban") {
+        if (!manager) return needManager();
+        if (![3600, 86400, 604800, -1].includes(body.duration)) return err(400, "Geçersiz engel süresi.");
+        if (target.role === "owner" || (target.role === "admin" && !owner)) return err(403, "Yöneticileri yalnızca ana yönetici engelleyebilir.");
+        const who = nameKey(target.display_name), k = "staff:" + co.name_key + ":" + who;
+        let b = banOf(k);
+        if (!b) { b = { id: mem.seq++, key: k, fails: 0, level: 0 }; mem.bans.push(b); }
+        Object.assign(b, { kind: "manual", company_id: co.id, who: target.display_name, fails: 0, banned_until: body.duration === -1 ? -1 : now() + body.duration, last_fail: now() });
+        const before = mem.sessions.length;
+        mem.sessions = mem.sessions.filter((x) => !(x === target || (x.company_id === co.id && x.role === "staff" && nameKey(x.display_name) === who)));
+        return ok({ ok: true, closed: before - mem.sessions.length });
       }
       if (method === "DELETE" && !sm[2]) {
         if (!manager) return needManager();

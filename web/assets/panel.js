@@ -300,9 +300,16 @@ function sessionActions(s) {
       : `<button class="btn btn-sm" data-action="promote" data-sid="${s.id}" data-name="${esc(s.display_name)}">${icon("shield")}Yönetici yap</button>`);
   }
   if (s.role === "staff" || isOwner()) {
-    btns.push(`<button class="btn btn-sm btn-danger" data-action="kick" data-sid="${s.id}" data-name="${esc(s.display_name)}" aria-label="${esc(s.display_name)} adlı kişiyi çıkar">${icon("logout")}Çıkar</button>`);
+    btns.push(`<button class="btn btn-sm btn-ghost" data-action="kick" data-sid="${s.id}" data-name="${esc(s.display_name)}" aria-label="${esc(s.display_name)} adlı kişiyi çıkar">${icon("logout")}Çıkar</button>`);
+    btns.push(`<button class="btn btn-sm btn-danger" data-action="ban" data-sid="${s.id}" data-name="${esc(s.display_name)}" aria-label="${esc(s.display_name)} adlı kişiyi engelle">${icon("lock")}Engelle</button>`);
   }
   return `<div class="row-actions">${btns.join("")}</div>`;
+}
+
+function leakCard() {
+  return `<section class="card leak"><div><h3>${icon("alert")}Şifre sızdı mı?</h3>
+    <p class="muted">Şirket şifresi anında değişir ve ${isOwner() ? "sizin dışınızdaki herkes (yöneticiler dahil)" : "tüm personel"} kanaldan çıkarılır. Yeni şifreyi yalnızca güvendiğiniz kişilere verin.</p></div>
+    <button class="btn btn-danger" data-action="lockdown">${icon("refresh")}Şifreyi değiştir, herkesi çıkar</button></section>`;
 }
 
 function viewErisim() {
@@ -314,9 +321,10 @@ function viewErisim() {
     <td>${Date.now() / 1000 - s.last_seen < 300 ? '<span class="tag tag-accent"><span class="dot"></span>Çevrimiçi</span>' : `<span class="muted">${esc(timeAgo(s.last_seen))}</span>`}</td>
     <td>${sessionActions(s)}</td>
   </tr>`).join("");
-  return `<div class="page-head"><div><h2>Personel ve erişim</h2><p>Kanalda oturumu açık olan kişiler. Personel oturumu 12 saatte kapanır; yöneticiler kullandıkça açık kalır.</p></div>
+  return `<div class="page-head"><div><h2>Personel ve erişim</h2><p>Kanalda oturumu açık olan kişiler. Şifre 30 dakikada bir değişse de giriş yapmış kişiler kanalda kalır (personel 12 saat, yöneticiler kullandıkça).</p></div>
     <button class="btn btn-danger" data-action="revoke" ${staffCount ? "" : "disabled"}>${icon("logout")}Tüm personeli çıkar</button></div>
   <div class="grid grid-hero">${codeCard()}${inviteCard()}</div>
+  ${leakCard()}
   ${isOwner() ? `<div class="alert alert-brand" style="margin-top:24px">${icon("shield")}<div><b>Yönetici atamak için:</b> kişi önce şirket şifresiyle kanala girsin, sonra listede adının yanındaki <b>Yönetici yap</b>'a basın. Yönetici duyuru, toplantı ve veri ekleyip silebilir; şirket şifresini görür. Yetki o kişinin cihazına verilir.</div></div>` : ""}
   <div class="section-title" style="margin-top:28px">Aktif oturumlar (${state.sessions.length}${admins ? ` · ${admins} yönetici` : ""})</div>
   ${state.sessions.length ? `<div class="card table-card"><table class="people"><thead><tr><th>Kişi</th><th>Rol</th><th>Son görülme</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
@@ -340,6 +348,8 @@ function viewAyarlar() {
   </div>
   <div class="section-title">Güvenlik</div>
   <div class="card settings-card">
+    <div class="setting"><div><h4>Şifre sızdı</h4><p>Şifreyi anında değiştirir ve sizin dışınızdaki herkesi (yöneticiler dahil) kanaldan çıkarır.</p></div>
+      <button class="btn btn-danger" data-action="lockdown">${icon("refresh")}Değiştir ve herkesi çıkar</button></div>
     <div class="setting"><div><h4>Tüm personeli çıkar</h4><p>Personelin yeniden şirket şifresiyle girmesi gerekir. Yöneticiler etkilenmez.</p></div>
       <button class="btn btn-danger" data-action="revoke">${icon("logout")}Oturumları kapat</button></div>
     <div class="setting"><div><h4>Anahtar parmak izi</h4><p>Personelinizin cihazındaki parmak iziyle aynı olmalıdır.</p></div>
@@ -631,6 +641,25 @@ function openItem(id) {
 }
 $("reader-close").addEventListener("click", () => $("reader").close());
 
+/** Engel süresi sorar: saniye (-1 kalıcı) ve şifre de değişsin mi; vazgeçilirse null. */
+function banDialog(name) {
+  return new Promise((resolve) => {
+    const dlg = $("ban");
+    $("ban-title").textContent = `${name} engellensin mi?`;
+    let dur = 86400;
+    const opts = [...dlg.querySelectorAll("[data-dur]")];
+    const pick = (v) => { dur = v; opts.forEach((b) => b.setAttribute("aria-checked", String(Number(b.dataset.dur) === v))); opts.forEach((b) => b.setAttribute("aria-selected", String(Number(b.dataset.dur) === v))); };
+    opts.forEach((b) => { b.onclick = () => pick(Number(b.dataset.dur)); });
+    pick(86400);
+    $("ban-rotate").checked = true;
+    const done = (v) => { dlg.close(); resolve(v); };
+    $("ban-yes").onclick = () => done({ duration: dur, rotate: $("ban-rotate").checked });
+    $("ban-no").onclick = () => done(null);
+    dlg.oncancel = () => resolve(null);
+    dlg.showModal();
+  });
+}
+
 function confirmDialog(title, text, yes = "Onayla", danger = true) {
   return new Promise((resolve) => {
     $("confirm-title").textContent = title;
@@ -739,6 +768,31 @@ document.addEventListener("click", async (e) => {
       catch (ex) { toast(ex.message, "err"); }
       return;
     }
+    case "lockdown": {
+      const who = isOwner() ? "Sizin dışınızdaki herkes (yöneticiler dahil)" : "Tüm personel";
+      if (!(await confirmDialog("Şifre değiştirilsin ve herkes çıkarılsın mı?", `Mevcut şifre anında geçersiz olur. ${who} kanaldan çıkarılır ve yeni şifreyle tekrar girmesi gerekir.`, "Değiştir ve çıkar"))) return;
+      try {
+        const r = await api("/sessions/lockdown", { method: "POST" });
+        await Promise.all([refreshSessions(), refreshCode(true)]);
+        state.showCode = true;
+        toast(`Yeni şifre oluşturuldu · ${r.revoked} kişi çıkarıldı`);
+        render();
+      } catch (ex) { toast(ex.message, "err"); }
+      return;
+    }
+    case "ban": {
+      const name = t.dataset.name;
+      const choice = await banDialog(name);
+      if (!choice) return;
+      try {
+        await api(`/sessions/${t.dataset.sid}/ban`, { method: "POST", body: { duration: choice.duration } });
+        if (choice.rotate) { await api("/settings", { method: "PUT", body: { rotate_secret: true } }); await refreshCode(true); }
+        await refreshSessions();
+        toast(choice.rotate ? `${name} engellendi · şirket şifresi değişti` : `${name} engellendi`);
+        render();
+      } catch (ex) { toast(ex.message, "err"); }
+      return;
+    }
     case "kick": {
       const name = t.dataset.name;
       if (!(await confirmDialog(`${name} kanaldan çıkarılsın mı?`, "Bu cihazdaki oturumu hemen kapanır. Tekrar girmek için güncel şirket şifresi gerekir.", "Çıkar"))) return;
@@ -828,13 +882,13 @@ function bansSection() {
       : `<span class="muted">${esc(new Date(b.banned_until * 1000).toLocaleString(LOCALE, { dateStyle: "short", timeStyle: "short" }))}'e kadar</span>`;
     return `<tr>
       <td><span class="who"><span class="av ban">${icon("lock")}</span>${uc(b.who)}</span></td>
-      <td>${b.kind === "owner" ? '<span class="tag tag-warn">Yönetici girişi</span>' : '<span class="tag">Personel girişi</span>'}</td>
-      <td>${b.level}. engel · ${esc(BAN_STEPS[Math.min(b.level, 6) - 1] || "")}<br>${until}</td>
+      <td>${b.kind === "manual" ? '<span class="tag tag-danger">Yönetici engelledi</span>' : b.kind === "owner" ? '<span class="tag tag-warn">Yönetici girişi</span>' : '<span class="tag">Personel girişi</span>'}</td>
+      <td>${b.kind === "manual" ? "Elle konan engel" : `${b.level}. engel · ${esc(BAN_STEPS[Math.min(b.level, 6) - 1] || "")}`}<br>${until}</td>
       <td><div class="row-actions"><button class="btn btn-sm" data-action="unban" data-bid="${b.id}" data-who="${esc(b.who)}">${icon("refresh")}Engeli kaldır</button></div></td>
     </tr>`;
   }).join("");
   return `<div class="section-title" style="margin-top:28px">Engellenen hesaplar (${state.bans.length})</div>
-  <div class="alert alert-warn" style="margin-bottom:14px">${icon("alert")}<div>Bir hesaba 4 kez yanlış şifre girilince hesap engellenir; her tekrarda süre uzar: 30 dk, 1 saat, 3 saat, 1 gün, 1 hafta, sonra kalıcı. Başkası adınızı yazarak sizi kilitlemiş olabilir: kişiyi tanıyorsanız engeli kaldırın, ceza sıfırlanır.</div></div>
+  <div class="alert alert-warn" style="margin-bottom:14px">${icon("alert")}<div>Engelleri yöneticiler koyabilir; ayrıca bir hesaba 4 kez yanlış şifre girilince hesap kendiliğinden engellenir ve her tekrarda süre uzar: 30 dk, 1 saat, 3 saat, 1 gün, 1 hafta, sonra kalıcı. Başkası adınızı yazarak sizi kilitlemiş olabilir: kişiyi tanıyorsanız engeli kaldırın, ceza sıfırlanır.</div></div>
   <div class="card table-card"><table class="people"><thead><tr><th>Hesap</th><th>Giriş türü</th><th>Engel</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 

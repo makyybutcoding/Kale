@@ -371,3 +371,22 @@ body { min-height: 100dvh; }
   .composer-foot .btn { flex: 1; }
   .msg-del { width: 40px; height: 40px; }
 }
+
+/* Engelleme penceresi ve "şifre sızdı" kartı */
+.ban-durations { display: grid; grid-template-columns: repeat(4, 1fr); margin: 16px 0 14px; }
+.ban-durations button { min-height: 40px; }
+.check.ban-rotate { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.45; cursor: pointer; }
+.check.ban-rotate input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--brand, #2238b8); flex: none; }
+.check.ban-rotate .subtle { display: block; font-size: 13px; }
+.leak { display: flex; gap: 18px; align-items: center; justify-content: space-between; margin-top: 24px; padding: 18px 20px;
+  border: 1px solid color-mix(in srgb, var(--danger, #c0392b) 35%, transparent); background: color-mix(in srgb, var(--danger, #c0392b) 6%, var(--surface)); }
+.leak h3 { display: flex; gap: 8px; align-items: center; font-size: 16px; color: var(--danger, #c0392b); }
+.leak h3 svg { width: 18px; height: 18px; flex: none; }
+.leak p { font-size: 14px; margin-top: 4px; }
+.leak > div { min-width: 0; }
+.leak .btn { flex: none; }
+@media (max-width: 640px) {
+  .ban-durations { grid-template-columns: repeat(2, 1fr); }
+  .leak { flex-direction: column; align-items: stretch; }
+  .leak .btn { width: 100%; }
+}

@@ -70,6 +70,18 @@ da silinir. Okunmamış mesaj rozeti, açıkken 6 saniyede bir yenileme ve oturu
 Kişiye özel mesaj bilinçli olarak yok: personel kimliği şu an yalnızca yazılan ada dayandığı için başkası aynı adı
 yazıp özel mesajları okuyabilirdi. Mail ile giriş (gerçek hesaplar) gelince eklenecek.
 
+## Şifre sızarsa / kişiyi engelleme
+- Şirket şifresi 30 veya 60 dakikada bir kendiliğinden değişir; **giriş yapmış kimse atılmaz**
+  (personel oturumu 12 saat, yöneticiler kullandıkça açık kalır).
+- **Şifre sızdı** düğmesi (Personel ve erişim, Ayarlar): şifreyi anında değiştirir ve herkesi çıkarır.
+  Ana yönetici basarsa diğer yöneticiler de çıkar; yönetici basarsa yalnızca personel çıkar. Basan kişi içeride kalır.
+- Her kişinin yanında **Çıkar** ve **Engelle**. Engel: 1 saat, 1 gün, 1 hafta veya kalıcı; hesaba (şirket + ad) konur,
+  aynı adla açık tüm oturumlar kapanır. "Şirket şifresini de değiştir" seçiliyse kişi başka bir adla da geri giremez.
+  Engeller "Engellenen hesaplar"dan kaldırılır.
+
+## Yayına alma
+Tek bir VPS yeter (Supabase gerekmez): bkz. `dagitim/README.md` (systemd + Caddy ile otomatik HTTPS, günlük yedek).
+
 ## Roller
 
 | Rol | Nasıl olunur | Yapabilecekleri | Oturum |

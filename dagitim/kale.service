@@ -1,0 +1,27 @@
+# /etc/systemd/system/kale.service
+[Unit]
+Description=Kale
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=kale
+Group=kale
+WorkingDirectory=/opt/kale
+ExecStart=/opt/kale/kale
+Environment=KALE_HOST=127.0.0.1
+Environment=PORT=8080
+Environment=KALE_DATA=/var/lib/kale
+Environment=KALE_WEB=/opt/kale/web
+Environment=KALE_SECURE=1
+Restart=always
+RestartSec=2
+# Sertleştirme
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/kale
+
+[Install]
+WantedBy=multi-user.target

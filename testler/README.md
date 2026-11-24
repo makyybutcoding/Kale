@@ -20,6 +20,8 @@ KALE_DATA=/tmp/k/ki PORT=8095 ./target/debug/kale &
 node testler/e2e/diller.js /tmp/k        # 24 kontrol: EN/DE/ES sunucu hataları çevriliyor, hiçbir sayfa taşmıyor
 KALE_DATA=/tmp/k/km PORT=8096 ./target/debug/kale &
 node testler/e2e/mesajlar.js /tmp/k      # 18 kontrol: yazma, yanıtlama, rozet, canlı yenileme, silme yetkileri, şifreleme, sel koruması
+KALE_DATA=/tmp/k/kz PORT=8097 ./target/debug/kale &
+node testler/e2e/sizinti.js /tmp/k       # 25 kontrol: kod değişince kimse atılmaz, şifre sızdı düğmesi, kişiye özel engel, yetki sınırları
 ```
 
 ## 22 Kasım 2026: 9 ajanlı test

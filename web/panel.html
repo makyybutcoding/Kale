@@ -104,6 +104,24 @@
 </dialog>
 
 <!-- Onay -->
+<dialog class="modal" id="ban">
+  <div class="modal-head"><h3 id="ban-title"></h3></div>
+  <div class="modal-body">
+    <p class="muted" id="ban-text">Kişi hemen kanaldan çıkarılır ve bu adla giriş yapamaz.</p>
+    <div class="segmented ban-durations" role="radiogroup" aria-label="Engel süresi">
+      <button type="button" role="radio" data-dur="3600">1 saat</button>
+      <button type="button" role="radio" data-dur="86400">1 gün</button>
+      <button type="button" role="radio" data-dur="604800">1 hafta</button>
+      <button type="button" role="radio" data-dur="-1">Kalıcı</button>
+    </div>
+    <label class="check ban-rotate"><input type="checkbox" id="ban-rotate" checked> Şirket şifresini de değiştir <span class="subtle">(kişi şifreyi biliyor; başka bir adla geri girmesin)</span></label>
+  </div>
+  <div class="modal-foot">
+    <button class="btn" id="ban-no">Vazgeç</button>
+    <button class="btn btn-danger" id="ban-yes">Engelle</button>
+  </div>
+</dialog>
+
 <dialog class="modal" id="confirm">
   <div class="modal-head"><h3 id="confirm-title"></h3></div>
   <div class="modal-body"><p class="muted" id="confirm-text"></p></div>

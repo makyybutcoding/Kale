@@ -1,0 +1,10 @@
+# /etc/caddy/Caddyfile — HTTPS sertifikası (Let's Encrypt) otomatik alınır ve yenilenir.
+kaleyonetim.com.tr, www.kaleyonetim.com.tr {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy 127.0.0.1:8080
+	log {
+		# Erişim günlüğü tutulmaz: kimin ne zaman girdiği bizde kalmasın.
+		output discard
+	}
+}

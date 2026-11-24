@@ -105,6 +105,17 @@ pub fn fail(
     Ok((decode(banned_until, now), FAILS_PER_STEP - fails))
 }
 
+/// Yöneticinin elle koyduğu engel ('manual'). Kademe ilerlemez; kaldırılınca sıfırlanır.
+pub fn manual(conn: &Connection, key: &str, company_id: i64, who: &str, until: i64, now: i64) -> rusqlite::Result<()> {
+    conn.execute(
+        "INSERT INTO bans (key, kind, company_id, who, fails, level, banned_until, last_fail)
+         VALUES (?1, 'manual', ?2, ?3, 0, 0, ?4, ?5)
+         ON CONFLICT(key) DO UPDATE SET kind = 'manual', company_id = ?2, who = ?3, fails = 0, banned_until = ?4, last_fail = ?5",
+        params![key, company_id, who, until, now],
+    )?;
+    Ok(())
+}
+
 /// Başarılı girişte hatalı deneme sayacı sıfırlanır; ceza seviyesi korunur.
 pub fn success(conn: &Connection, key: &str) -> rusqlite::Result<()> {
     conn.execute("UPDATE bans SET fails = 0 WHERE key = ?1", params![key])?;
@@ -125,11 +136,11 @@ pub fn duration_tr(secs: i64) -> String {
 
 pub fn message(st: Status, now: i64) -> String {
     match st {
-        Status::Permanent => "Çok fazla hatalı deneme. Bu hesap kalıcı olarak engellendi. \
+        Status::Permanent => "Bu hesap kalıcı olarak engellendi. \
              Şirket yöneticinizden engeli kaldırmasını isteyin."
             .to_string(),
         Status::Until(u) => format!(
-            "Çok fazla hatalı deneme. Bu hesap {} süreyle engellendi.",
+            "Bu hesap {} süreyle engellendi.",
             duration_tr(u - now)
         ),
         Status::Free => String::new(),
@@ -202,5 +213,17 @@ mod tests {
         assert_eq!(duration_tr(86400), "1 gün");
         assert_eq!(duration_tr(7 * 86400), "7 gün");
         assert_eq!(duration_tr(20), "1 dakika");
+    }
+
+    #[test]
+    fn manual_ban_blocks_and_does_not_escalate() {
+        let c = db();
+        manual(&c, "staff:a:veli", 1, "Veli", 1000 + 3600, 1000).unwrap();
+        assert_eq!(status(&c, "staff:a:veli", 1001).unwrap(), Status::Until(4600));
+        assert_eq!(status(&c, "staff:a:veli", 5000).unwrap(), Status::Free);
+        manual(&c, "staff:a:veli", 1, "Veli", PERMANENT, 6000).unwrap();
+        assert_eq!(status(&c, "staff:a:veli", 9_999_999).unwrap(), Status::Permanent);
+        let level: i64 = c.query_row("SELECT level FROM bans WHERE key = 'staff:a:veli'", [], |r| r.get(0)).unwrap();
+        assert_eq!(level, 0);
     }
 }

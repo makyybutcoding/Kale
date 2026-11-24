@@ -586,7 +586,11 @@ async fn update_settings(
     headers: HeaderMap,
     Json(req): Json<Settings>,
 ) -> ApiResult<Json<Value>> {
-    let s = require_owner(&state, &headers)?;
+    // Şifreyi hemen yenilemek (sızma şüphesi) her yöneticiye açık; yenilenme sıklığı ana yöneticide.
+    let s = require_manager(&state, &headers)?;
+    if req.period.is_some() && !s.is_owner() {
+        return Err(AppError(StatusCode::FORBIDDEN, "Yenilenme sıklığını yalnızca ana yönetici değiştirebilir."));
+    }
     let conn = state.db.lock().unwrap();
     if let Some(p) = req.period {
         if !matches!(p, 1800 | 3600) {
@@ -755,6 +759,68 @@ async fn kick_session(
     }
     conn.execute("DELETE FROM sessions WHERE token_hash = ?1", params![hash])?;
     Ok(Json(json!({ "ok": true })))
+}
+
+/// "Şifre sızdı": şirket şifresini anında yeniler ve herkesi kanaldan çıkarır.
+/// Ana yönetici basarsa diğer yöneticiler de çıkar; yönetici basarsa personel çıkar
+/// (yöneticileri yalnızca ana yönetici çıkarabilir). Basan kişi kanalda kalır.
+async fn lockdown(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<Value>> {
+    let s = require_manager(&state, &headers)?;
+    let conn = state.db.lock().unwrap();
+    conn.execute(
+        "UPDATE companies SET otp_secret = ?1 WHERE id = ?2",
+        params![random_bytes::<32>().to_vec(), s.company_id],
+    )?;
+    let roles = if s.is_owner() { "('staff', 'admin')" } else { "('staff')" };
+    let n = conn.execute(
+        &format!("DELETE FROM sessions WHERE company_id = ?1 AND role IN {roles} AND token_hash != ?2"),
+        params![s.company_id, s.hash],
+    )?;
+    Ok(Json(json!({ "ok": true, "revoked": n })))
+}
+
+#[derive(Deserialize)]
+struct BanReq {
+    /// Saniye; -1 kalıcı. İzin verilenler: 1 saat, 1 gün, 1 hafta, kalıcı.
+    duration: i64,
+}
+
+/// Kişiyi kanaldan çıkarır ve hesabını (şirket + ad) engeller. Aynı adla açık başka
+/// oturumları da kapanır. Engeli her yönetici "Engellenen hesaplar"dan kaldırabilir.
+async fn ban_session(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(req): Json<BanReq>,
+) -> ApiResult<Json<Value>> {
+    if !matches!(req.duration, 3600 | 86400 | 604800 | bans::PERMANENT) {
+        return Err(bad("Geçersiz engel süresi."));
+    }
+    let s = require_manager(&state, &headers)?;
+    let conn = state.db.lock().unwrap();
+    let (hash, role) = find_session(&conn, s.company_id, &id)?;
+    if role == "owner" || (role == "admin" && !s.is_owner()) {
+        return Err(AppError(StatusCode::FORBIDDEN, "Yöneticileri yalnızca ana yönetici engelleyebilir."));
+    }
+    let display: String = conn.query_row("SELECT display_name FROM sessions WHERE token_hash = ?1", params![hash], |r| r.get(0))?;
+    let company_name: String = conn.query_row("SELECT name FROM companies WHERE id = ?1", params![s.company_id], |r| r.get(0))?;
+    let who = name_key(&display);
+    let now = otp::now() as i64;
+    let until = if req.duration == bans::PERMANENT { bans::PERMANENT } else { now + req.duration };
+    bans::manual(&conn, &bans::key("staff", &name_key(&company_name), &who), s.company_id, &display, until, now)?;
+
+    // Aynı adla açık tüm oturumlar (yönetici olmayanlar; yönetici ise yalnızca hedef oturum)
+    let mut stmt = conn.prepare("SELECT token_hash, display_name, role FROM sessions WHERE company_id = ?1")?;
+    let victims: Vec<String> = stmt
+        .query_map(params![s.company_id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)))?
+        .filter_map(Result::ok)
+        .filter(|(h, d, r)| *h == hash || (r == "staff" && name_key(d) == who))
+        .map(|(h, _, _)| h)
+        .collect();
+    for h in &victims {
+        conn.execute("DELETE FROM sessions WHERE token_hash = ?1", params![h])?;
+    }
+    Ok(Json(json!({ "ok": true, "closed": victims.len() })))
 }
 
 // ---------------------------------------------------------------------------
@@ -1058,6 +1124,8 @@ async fn main() {
         .route("/settings", put(update_settings))
         .route("/sessions", get(list_sessions))
         .route("/sessions/revoke", post(revoke_sessions))
+        .route("/sessions/lockdown", post(lockdown))
+        .route("/sessions/{id}/ban", post(ban_session))
         .route("/sessions/{id}", delete(kick_session))
         .route("/bans", get(list_bans))
         .route("/bans/{id}", delete(unban))
@@ -1083,7 +1151,9 @@ async fn main() {
         .layer(SetResponseHeaderLayer::overriding(header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY")))
         .with_state(state);
 
-    let addr = SocketAddr::from(([0, 0, 0, 0], port));
+    // Sunucuda Caddy arkasında çalışırken KALE_HOST=127.0.0.1: dışarıdan yalnızca HTTPS ile erişilir.
+    let host: std::net::IpAddr = std::env::var("KALE_HOST").ok().and_then(|h| h.parse().ok()).unwrap_or([0, 0, 0, 0].into());
+    let addr = SocketAddr::new(host, port);
     println!("Kale çalışıyor → http://localhost:{port}");
     let listener = tokio::net::TcpListener::bind(addr).await.expect("port açılamadı");
     axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
