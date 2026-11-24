@@ -1,5 +1,7 @@
 # Sunucuya kurulum
 
+> **En kolayı, terminalsiz: [RAILWAY.md](RAILWAY.md)** (aylık ~5 $, GitHub'dan otomatik).
+>
 > **Oracle Cloud (ücretsiz) için adım adım rehber: [ORACLE.md](ORACLE.md)** — tek komut: `sudo bash dagitim/oracle-kur.sh`
 
 Kale tek bir Rust programı ve bir SQLite dosyasıdır. Bunun için ayrı bir veritabanı servisi
