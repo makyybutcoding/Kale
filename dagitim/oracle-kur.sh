@@ -9,6 +9,7 @@
 # Ne yapar: derleme araçları + Rust kurar, Kale'yi derler, /opt/kale'ye koyar, systemd hizmeti
 # açar, Caddy ile otomatik HTTPS sertifikası alır, 80/443 portlarını açar, günlük yedek kurar.
 set -euo pipefail
+export HOME="${HOME:-/root}"   # cloud-init gibi HOME tanımsız ortamlarda rustup için
 
 say()  { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
 die()  { printf '\n\033[1;31mHATA: %s\033[0m\n' "$*" >&2; exit 1; }

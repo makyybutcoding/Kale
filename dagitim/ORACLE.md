@@ -1,6 +1,19 @@
 # Oracle Cloud'a kurulum (ücretsiz sunucu)
 
-Toplam süre: ~20 dakika. Ücret: 0 ₺ (yalnızca domain).
+Toplam süre: ~20 dakika. Ücret: 0 ₺ (yalnızca domain; o da isteğe bağlı).
+
+## Terminalsiz yol (önerilen)
+Her şey tarayıcıdan; sunucuya hiç bağlanmazsınız.
+1. **GitHub token** oluşturun (aşağıda 4. adımdaki gibi: yalnızca Kale, Contents: Read-only).
+2. Aşağıdaki **1. adımı** yaparken, *Create*'e basmadan önce: **Show advanced options → Management →
+   Initialization script → Paste cloud-init script** kutusuna `dagitim/oracle-otomatik.sh` dosyasının
+   tamamını yapıştırın ve `BURAYA_GITHUB_TOKEN` yerine token'ı yazın.
+3. **2. adımı** (80/443 portları) yapın.
+4. 10-15 dakika bekleyin. Site: **https://IP-ADRESİ-TİRELİ.sslip.io**
+   (IP 129.153.7.42 ise → `https://129-153-7-42.sslip.io`).
+   Açılmazsa kurulum günlüğü sunucuda `/var/log/kale-kurulum.log` dosyasındadır.
+
+3, 4 ve 5. adımlar yalnızca elle kurulum içindir.
 
 ## 1. Sunucuyu oluştur (Oracle konsolu)
 1. **Compute → Instances → Create instance**
