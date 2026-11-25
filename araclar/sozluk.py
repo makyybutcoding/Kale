@@ -656,6 +656,24 @@ ROWS = [
     ("Kanaldaki kişi", "People in the channel", "Personen im Kanal", "Personas en el canal"),
     ("{n} yeni mesaj", "{n} new messages", "{n} neue Nachrichten", "{n} mensajes nuevos"),
     ("1 yeni mesaj", "1 new message", "1 neue Nachricht", "1 mensaje nuevo"),
+    # Test kapısı
+    ("Test kapısı — Kale", "Test gate — Kale", "Testzugang — Kale", "Acceso de prueba — Kale"),
+    ("Kale test kapısı", "Kale test gate", "Kale-Testzugang", "Acceso de prueba de Kale"),
+    ("Kale şu an kapalı test aşamasında. Size verilen test parolasıyla içeri girin.", "Kale is in a closed test phase. Enter with the test password you were given.", "Kale befindet sich in einer geschlossenen Testphase. Melden Sie sich mit dem Testpasswort an, das Sie erhalten haben.", "Kale está en una fase de prueba cerrada. Entra con la contraseña de prueba que te dieron."),
+    ("Test parolası", "Test password", "Testpasswort", "Contraseña de prueba"),
+    ("Kapıyı aç", "Open the gate", "Zugang öffnen", "Abrir el acceso"),
+    ("Giriş bu cihazda 30 gün hatırlanır.", "This device stays signed in for 30 days.", "Dieses Gerät bleibt 30 Tage angemeldet.", "Este dispositivo recordará el acceso durante 30 días."),
+    ("Test bitince herkese açılacak.", "It will open to everyone after testing.", "Nach der Testphase wird es für alle geöffnet.", "Se abrirá a todos cuando termine la prueba."),
+    ("Şirket içi, uçtan uca şifreli iletişim · Yalnızca davetli test kullanıcıları içindir", "Internal, end-to-end encrypted communication · For invited testers only", "Interne, Ende-zu-Ende-verschlüsselte Kommunikation · Nur für eingeladene Testpersonen", "Comunicación interna cifrada de extremo a extremo · Solo para probadores invitados"),
+    ("YALNIZCA DAVETLİLER · TEST SÜRÜMÜ · ", "INVITED TESTERS ONLY · TEST VERSION · ", "NUR EINGELADENE · TESTVERSION · ", "SOLO INVITADOS · VERSIÓN DE PRUEBA · "),
+    ("Test parolasını girin.", "Enter the test password.", "Geben Sie das Testpasswort ein.", "Introduce la contraseña de prueba."),
+    ("Kapı açıldı", "Gate open", "Zugang offen", "Acceso abierto"),
+    ("Bu test sürümü parolalıdır. Önce test parolasını girin.", "This test version is password-protected. Enter the test password first.", "Diese Testversion ist passwortgeschützt. Geben Sie zuerst das Testpasswort ein.", "Esta versión de prueba tiene contraseña. Introduce primero la contraseña de prueba."),
+    ("Test parolası hatalı.", "Wrong test password.", "Falsches Testpasswort.", "Contraseña de prueba incorrecta."),
+    ("Parolayı gizle", "Hide password", "Passwort verbergen", "Ocultar contraseña"),
+    ("TEST SÜRÜMÜ", "TEST VERSION", "TESTVERSION", "VERSIÓN DE PRUEBA"),
+    ("Kontrol ediliyor…", "Checking…", "Wird geprüft…", "Comprobando…"),
+    ("Çok fazla deneme. Birkaç dakika sonra tekrar deneyin.", "Too many attempts. Try again in a few minutes.", "Zu viele Versuche. Versuchen Sie es in ein paar Minuten erneut.", "Demasiados intentos. Vuelve a intentarlo en unos minutos."),
 ]
 
 

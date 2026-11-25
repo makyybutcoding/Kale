@@ -10,6 +10,7 @@
 
 pub mod bans;
 pub mod db;
+pub mod kapi;
 pub mod otp;
 
 use std::sync::Arc;
@@ -55,6 +56,8 @@ pub struct AppState {
     pub db: PgPool,
     pub server_key: Arc<[u8; 32]>,
     pub secure_cookie: bool,
+    /// Test kapısı (parolalı test sürümü); kapalıysa None.
+    pub kapi: Option<Arc<kapi::Kapi>>,
 }
 
 impl AppState {
@@ -68,7 +71,8 @@ impl AppState {
         migrate_name_keys(&pool).await.map_err(|e| format!("Şirket adları güncellenemedi: {e}"))?;
         let server_key = load_server_key(&pool).await.map_err(|e| format!("Sunucu anahtarı okunamadı: {e}"))?;
         let secure_cookie = std::env::var("KALE_SECURE").as_deref() == Ok("1") || std::env::var("VERCEL").is_ok();
-        Ok(AppState { db: pool, server_key: Arc::new(server_key), secure_cookie })
+        let kapi = kapi::Kapi::from_env(&server_key);
+        Ok(AppState { db: pool, server_key: Arc::new(server_key), secure_cookie, kapi })
     }
 }
 
@@ -106,7 +110,7 @@ fn now() -> i64 {
 // ---------------------------------------------------------------------------
 
 /// Sayaç penceresi içindeki değeri bir artırır ve yeni değeri döner.
-async fn rate_hit(db: &PgPool, key: &str, window: i64) -> sqlx::Result<i64> {
+pub(crate) async fn rate_hit(db: &PgPool, key: &str, window: i64) -> sqlx::Result<i64> {
     let t = now();
     if random_bytes::<1>()[0] < 3 {
         // ara sıra eski sayaçları temizle
@@ -346,7 +350,7 @@ async fn argon_hash(secret: String) -> ApiResult<String> {
     .map_err(|_| bad("İşlem başarısız."))
 }
 
-async fn argon_verify(secret: String, stored: String) -> bool {
+pub(crate) async fn argon_verify(secret: String, stored: String) -> bool {
     tokio::task::spawn_blocking(move || {
         PasswordHash::new(&stored)
             .map(|h| Argon2::default().verify_password(secret.as_bytes(), &h).is_ok())
@@ -1093,8 +1097,16 @@ async fn migrate_name_keys(db: &PgPool) -> sqlx::Result<()> {
 }
 
 /// /api altındaki uçlar (yollar "/api" ile başlar).
+/// Parolanın argon2 özetini üretir (test kapısı parolasını değiştirmek için).
+pub fn argon_hash_sync(secret: &str) -> String {
+    let salt = SaltString::generate(&mut OsRng);
+    Argon2::default().hash_password(secret.as_bytes(), &salt).expect("özet").to_string()
+}
+
 pub fn api_router(state: AppState) -> Router {
+    let gate_state = state.clone();
     let api = Router::new()
+        .route("/test-kapisi", get(kapi::durum).post(kapi::gir))
         .route("/companies", post(create_company))
         .route("/companies/salt", get(company_salt))
         .route("/login/owner", post(login_owner))
@@ -1119,7 +1131,9 @@ pub fn api_router(state: AppState) -> Router {
         .route("/messages/{id}", delete(delete_message))
         .layer(SetResponseHeaderLayer::overriding(header::CACHE_CONTROL, HeaderValue::from_static("no-store")))
         .with_state(state);
-    Router::new().nest("/api", api)
+    Router::new()
+        .nest("/api", api)
+        .layer(axum::middleware::from_fn_with_state(gate_state, kapi::denetle))
 }
 
 #[cfg(test)]
