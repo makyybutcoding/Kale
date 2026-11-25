@@ -214,10 +214,11 @@ function viewGenel() {
   if (isManager()) {
     return `${keyMismatchBanner()}
     <div class="grid grid-hero">${codeCard()}${inviteCard()}</div>
-    <div class="grid grid-3" style="margin-top:18px">
-      <div class="card stat"><span class="si">${icon("megaphone")}</span><div><b>${byKind("duyuru").length}</b><span>Duyuru</span></div></div>
-      <div class="card stat"><span class="si teal">${icon("calendar")}</span><div><b>${upcoming().length}</b><span>Yaklaşan toplantı</span></div></div>
-      <div class="card stat"><span class="si amber">${icon("users")}</span><div><b>${state.sessions.length}</b><span>Aktif personel oturumu</span></div></div>
+    <div class="grid grid-4" style="margin-top:18px">
+      <button type="button" class="card stat" data-go="duyuru"><span class="si">${icon("megaphone")}</span><div><b>${byKind("duyuru").length}</b><span>Duyuru</span></div></button>
+      <button type="button" class="card stat" data-go="toplanti"><span class="si teal">${icon("calendar")}</span><div><b>${upcoming().length}</b><span>Yaklaşan toplantı</span></div></button>
+      <button type="button" class="card stat" data-go="mesaj"><span class="si violet">${icon("chat")}</span><div><b>${unreadMsgs()}</b><span>Okunmamış mesaj</span></div></button>
+      <button type="button" class="card stat" data-go="erisim"><span class="si amber">${icon("users")}</span><div><b>${state.sessions.length}</b><span>Kanaldaki kişi</span></div></button>
     </div>
     <div class="grid grid-2" style="margin-top:28px">
       <section><div class="panel-title"><h3>${icon("megaphone")}Son duyurular</h3><button class="link-btn" data-go="duyuru">Tümü</button></div>${annList}</section>
@@ -236,6 +237,7 @@ function viewGenel() {
     <div class="tags">
       <span class="tag ${u ? "tag-brand" : ""}">${icon("megaphone")}${u ? `${u} okunmamış duyuru` : "Tüm duyurular okundu"}</span>
       ${next ? `<span class="tag tag-accent">${icon("calendar")}Sıradaki: ${esc(relDay(next.at))} ${esc(fmtTime(next.at))}</span>` : ""}
+      ${unreadMsgs() ? `<button type="button" class="tag tag-brand tag-btn" data-go="mesaj">${icon("chat")}${unreadMsgs()} yeni mesaj</button>` : ""}
       <span class="tag">${icon("lock")}Uçtan uca şifreli</span>
     </div>
   </section>

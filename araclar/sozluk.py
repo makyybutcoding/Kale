@@ -635,6 +635,27 @@ ROWS = [
     ("{n} engellendi", "{n} blocked", "{n} gesperrt", "{n} bloqueado"),
     ("Yönetici engelledi", "Blocked by admin", "Von Admin gesperrt", "Bloqueado por un admin"),
     ("Elle konan engel", "Manual block", "Manuelle Sperre", "Bloqueo manual"),
+    # Tanıtım sayfası: mesajlar ve yönetim önizlemesi, yeni özellikler; panel genel bakış
+    ("Duyurular duyurularda, toplantılar takvimde, bilgiler arşivde, sohbet mesajlarda. Personeliniz neyi nerede bulacağını bilir; siz de kimin okuduğunu ve kimin içeride olduğunu görürsünüz.", "Announcements in announcements, meetings in the calendar, information in the archive, conversations in messages. Your staff know where to find things; you see who has read what and who is inside.", "Ankündigungen bei den Ankündigungen, Besprechungen im Kalender, Informationen im Archiv, Gespräche in den Nachrichten. Ihr Team weiß, wo was steht; Sie sehen, wer was gelesen hat und wer drin ist.", "Los avisos en avisos, las reuniones en el calendario, la información en el archivo y las conversaciones en mensajes. Tu equipo sabe dónde está cada cosa; tú ves quién ha leído qué y quién está dentro."),
+    ("Şifre sızdı düğmesi", "Code-leaked button", "„Code durchgesickert“-Knopf", "Botón de código filtrado"),
+    ("Tek dokunuşla şifre değişir, herkes çıkar.", "One tap changes the code and removes everyone.", "Ein Tipp ändert den Code und entfernt alle.", "Un toque cambia el código y saca a todos."),
+    ("Mesajlar ve yanıtlar", "Messages and replies", "Nachrichten und Antworten", "Mensajes y respuestas"),
+    ("Herkes yazar, herkes yanıtlar; yine şifreli.", "Everyone writes, everyone replies — still encrypted.", "Alle schreiben, alle antworten — weiterhin verschlüsselt.", "Todos escriben, todos responden, y sigue cifrado."),
+    ("Kişiye özel engel", "Per-person blocks", "Sperren pro Person", "Bloqueo por persona"),
+    ("1 saat, 1 gün, 1 hafta ya da kalıcı.", "1 hour, 1 day, 1 week or permanent.", "1 Stunde, 1 Tag, 1 Woche oder dauerhaft.", "1 hora, 1 día, 1 semana o permanente."),
+    ("Şifre yanlış birine giderse ne olur?", "What if the code reaches the wrong person?", "Was, wenn der Code bei der falschen Person landet?", "¿Y si el código llega a quien no debe?"),
+    ("Panelde \"Şifre sızdı\" düğmesine basın: şifre anında değişir ve sizin dışınızdaki herkes kanaldan çıkar. Belirli bir kişiyi de listeden 1 saat, 1 gün, 1 hafta ya da kalıcı olarak engelleyebilirsiniz. Davet anahtarı olmadan içeriği zaten okuyamaz.", "Press \"Code leaked\" in your panel: the code changes immediately and everyone except you is removed from the channel. You can also block a specific person from the list for 1 hour, 1 day, 1 week or permanently. Without the invite key they can't read the content anyway.", "Drücken Sie im Panel auf „Code durchgesickert“: Der Code ändert sich sofort und alle außer Ihnen werden aus dem Kanal entfernt. Einzelne Personen können Sie in der Liste für 1 Stunde, 1 Tag, 1 Woche oder dauerhaft sperren. Ohne den Einladungsschlüssel kann ohnehin niemand die Inhalte lesen.", "Pulsa \"Código filtrado\" en tu panel: el código cambia al instante y todos menos tú salen del canal. También puedes bloquear a una persona concreta durante 1 hora, 1 día, 1 semana o para siempre. Sin la clave de invitación no puede leer el contenido de todos modos."),
+    ("Yarınki sevkiyat için forklift ehliyeti olan iki kişi lazım, gönüllü var mı?", "We need two people with a forklift licence for tomorrow's shipment — any volunteers?", "Für die Lieferung morgen brauchen wir zwei Leute mit Staplerschein — Freiwillige?", "Para el envío de mañana necesitamos dos personas con carné de carretilla, ¿algún voluntario?"),
+    ("Ben varım, Emre de olabilir.", "I'm in, and Emre might be too.", "Ich bin dabei, Emre vielleicht auch.", "Yo me apunto, y quizá Emre también."),
+    ("Teşekkürler, listeyi Şirket verileri'ne ekledim.", "Thanks — I've added the list to Company data.", "Danke, ich habe die Liste unter Firmendaten abgelegt.", "Gracias, he añadido la lista a Datos de la empresa."),
+    ("Yanıt yazın: gönderilmeden önce şifrelenir", "Write a reply — it's encrypted before it's sent", "Antwort schreiben — wird vor dem Senden verschlüsselt", "Escribe una respuesta: se cifra antes de enviarse"),
+    ("Şifre anında değişir, sizin dışınızdaki herkes çıkar.", "The code changes instantly; everyone except you is removed.", "Der Code ändert sich sofort; alle außer Ihnen werden entfernt.", "El código cambia al instante; todos menos tú salen."),
+    ("Değiştir, herkesi çıkar", "Change, remove everyone", "Ändern, alle entfernen", "Cambiar y sacar a todos"),
+    ("{n} dk önce", "{n} min ago", "vor {n} Min.", "hace {n} min"),
+    ("Okunmamış mesaj", "Unread messages", "Ungelesene Nachrichten", "Mensajes sin leer"),
+    ("Kanaldaki kişi", "People in the channel", "Personen im Kanal", "Personas en el canal"),
+    ("{n} yeni mesaj", "{n} new messages", "{n} neue Nachrichten", "{n} mensajes nuevos"),
+    ("1 yeni mesaj", "1 new message", "1 neue Nachricht", "1 mensaje nuevo"),
 ]
 
 

@@ -131,14 +131,36 @@ const DEMOS = {
       <div class="w-rec"><span class="tag tag-brand">Prosedürler</span><b>Masraf beyanı</b><p>Fişi ay sonuna kadar muhasebeye iletin.</p></div>
       <div class="w-rec"><span class="tag tag-brand">İK</span><b>İzin talep formu</b><p>Yöneticinize en az 7 gün önceden.</p></div>
     </div>`,
+  mesaj: () => `
+    <div class="w-thread">
+      <div class="w-msg"><span class="av">AY</span><div><div class="who"><b>Ayşe Yılmaz</b><span>09:12</span></div><p>Yarınki sevkiyat için forklift ehliyeti olan iki kişi lazım, gönüllü var mı?</p></div></div>
+      <div class="w-msg reply"><span class="av">MC</span><div><div class="who"><b>Mehmet Can</b><span>09:15</span></div><p>Ben varım, Emre de olabilir.</p></div></div>
+      <div class="w-msg reply mine"><span class="av adm">Y</span><div><div class="who"><b>Yönetim</b><span class="tag tag-brand">Yönetici</span><span>09:17</span></div><p>Teşekkürler, listeyi Şirket verileri'ne ekledim.</p></div></div>
+      <div class="w-compose">${icon("lock")}<span>Yanıt yazın: gönderilmeden önce şifrelenir</span></div>
+    </div>`,
+  erisim: () => `
+    <div class="w-leak">${icon("alert")}<div><b>Şifre sızdı mı?</b><p>Şifre anında değişir, sizin dışınızdaki herkes çıkar.</p></div><span class="btn btn-danger btn-sm">Değiştir, herkesi çıkar</span></div>
+    <div class="w-people">
+      <div><span class="av adm">AY</span><b>Ayşe Yılmaz</b><span class="tag tag-brand">Yönetici</span><span class="on">Çevrimiçi</span></div>
+      <div><span class="av">MC</span><b>Mehmet Can</b><span class="tag">Personel</span><span class="on">Çevrimiçi</span><i>Çıkar</i><i class="ban">Engelle</i></div>
+      <div><span class="av">EK</span><b>Emre Kaya</b><span class="tag">Personel</span><span class="off">12 dk önce</span><i>Çıkar</i><i class="ban">Engelle</i></div>
+    </div>`,
 };
 const demoBody = $("demo-body");
+const demoKeys = Object.keys(DEMOS);
+let demoAuto = !reduced, demoIdx = 0;
 function showDemo(k) {
+  demoIdx = demoKeys.indexOf(k);
   document.querySelectorAll("[data-demo]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.demo === k)));
   demoBody.innerHTML = DEMOS[k]();
 }
-document.querySelectorAll("[data-demo]").forEach((b) => b.addEventListener("click", () => showDemo(b.dataset.demo)));
+document.querySelectorAll("[data-demo]").forEach((b) => b.addEventListener("click", () => { demoAuto = false; showDemo(b.dataset.demo); }));
 showDemo("duyuru");
+// Ziyaretçi dokunana kadar sekmeler kendiliğinden döner (yalnızca bölüm ekrandayken)
+const showcase = demoBody.closest(".showcase");
+let demoVisible = false;
+new IntersectionObserver(([e]) => { demoVisible = e.isIntersecting; }, { threshold: 0.4 }).observe(showcase);
+setInterval(() => { if (demoAuto && demoVisible && !document.hidden) showDemo(demoKeys[(demoIdx + 1) % demoKeys.length]); }, 5200);
 
 // ---------------------------------------------------------------------------
 // Güvenlik: aynı duyurunun personel ve sunucu gözünden hâli (karıştırma efekti)

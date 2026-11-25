@@ -58,6 +58,8 @@ body { min-height: 100dvh; }
 .grid { display: grid; gap: 20px; }
 .grid-hero { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
 .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1180px) { .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 1150px) { .grid-hero { grid-template-columns: minmax(0, 1fr); } }
 .grid > * { min-width: 0; }
@@ -102,6 +104,12 @@ body { min-height: 100dvh; }
 
 /* İstatistik */
 .stat { padding: 22px; display: flex; gap: 16px; align-items: center; }
+button.stat { font: inherit; color: inherit; text-align: left; cursor: pointer; width: 100%; transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease; }
+button.stat:hover { transform: translateY(-2px); border-color: var(--border-strong); box-shadow: 0 10px 24px -16px rgba(10, 14, 30, .35); }
+button.stat:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.stat .si.violet { background: rgba(124, 77, 255, .12); color: #6a42e0; }
+.tag-btn { font: inherit; font-size: 12.5px; cursor: pointer; border: 0; }
+.tag-btn:hover { filter: brightness(.96); }
 .stat .si { width: 46px; height: 46px; border-radius: 10px; display: grid; place-items: center; flex: none; background: var(--brand-soft); color: var(--brand); }
 .stat .si svg { width: 21px; height: 21px; }
 .stat .si.teal { background: var(--accent-soft); color: var(--accent); }
