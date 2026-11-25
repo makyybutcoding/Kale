@@ -674,6 +674,13 @@ ROWS = [
     ("TEST SÜRÜMÜ", "TEST VERSION", "TESTVERSION", "VERSIÓN DE PRUEBA"),
     ("Kontrol ediliyor…", "Checking…", "Wird geprüft…", "Comprobando…"),
     ("Çok fazla deneme. Birkaç dakika sonra tekrar deneyin.", "Too many attempts. Try again in a few minutes.", "Zu viele Versuche. Versuchen Sie es in ein paar Minuten erneut.", "Demasiados intentos. Vuelve a intentarlo en unos minutos."),
+    # Sunucu / Vercel hataları
+    ("Sunucudan beklenmeyen yanıt", "Unexpected response from the server", "Unerwartete Antwort vom Server", "Respuesta inesperada del servidor"),
+    ("Lütfen tekrar deneyin.", "Please try again.", "Bitte versuchen Sie es erneut.", "Inténtalo de nuevo."),
+    ("Sunucu ayarı eksik: Vercel'de DATABASE_URL tanımlı değil.", "Server setting missing: DATABASE_URL is not set in Vercel.", "Servereinstellung fehlt: DATABASE_URL ist in Vercel nicht gesetzt.", "Falta un ajuste del servidor: DATABASE_URL no está definido en Vercel."),
+    ("Veritabanı parolası ya da kullanıcı adı hatalı (DATABASE_URL).", "Database password or user name is wrong (DATABASE_URL).", "Datenbankpasswort oder Benutzername ist falsch (DATABASE_URL).", "La contraseña o el usuario de la base de datos es incorrecto (DATABASE_URL)."),
+    ("DATABASE_URL adresi geçersiz görünüyor.", "DATABASE_URL looks invalid.", "DATABASE_URL scheint ungültig zu sein.", "DATABASE_URL no parece válido."),
+    ("Sunucu veritabanına bağlanamadı. Biraz sonra tekrar deneyin.", "The server couldn't reach the database. Try again shortly.", "Der Server konnte die Datenbank nicht erreichen. Versuchen Sie es gleich noch einmal.", "El servidor no pudo conectar con la base de datos. Inténtalo en un momento."),
 ]
 
 

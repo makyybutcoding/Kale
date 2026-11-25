@@ -1,5 +1,5 @@
 // Kale — ortak yardımcılar: API, ikonlar, bildirimler, tema.
-import { LANG, LOCALE, mountLangSwitcher } from "./i18n.js";
+import { LANG, LOCALE, mountLangSwitcher, tr } from "./i18n.js";
 export { LANG, LOCALE, mountLangSwitcher };
 
 export async function api(path, { method = "GET", body } = {}) {
@@ -16,7 +16,7 @@ export async function api(path, { method = "GET", body } = {}) {
       document.cookie = "kale_test_ok=; Path=/; Max-Age=0";
       location.replace(new URL("kilit.html?r=" + encodeURIComponent(location.pathname + location.search + location.hash), location.href).href);
     }
-    const err = new Error(data.error || "Bir şeyler ters gitti. Lütfen tekrar deneyin.");
+    const err = new Error(data.error || `${tr("Sunucudan beklenmeyen yanıt")} (HTTP ${res.status}). ${tr("Lütfen tekrar deneyin.")}`);
     err.status = res.status;
     throw err;
   }
