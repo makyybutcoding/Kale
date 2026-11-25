@@ -10,8 +10,9 @@ gönderildiğinde site kendiliğinden güncellenir.
    Railway `Dockerfile`'ı bulur ve derler (ilk sefer ~5 dakika).
 3. Servise tıklayın → **Settings → Source → Branch**: `main` (PR'lar birleşmediyse `claude/sizinti-ve-engel`).
 
-## 2. Kalıcı disk ekle (önemli: yoksa her güncellemede veriler silinir)
-Servisin üzerinde sağ tık (ya da ⌘K) → **Attach Volume** → **Mount path: `/data`**.
+## 2. Veritabanı ekle
+Projede **+ Create → Database → PostgreSQL**. Sonra Kale servisine tıklayın → **Variables → + New Variable → Add Reference** → `DATABASE_URL` (Postgres'inkini seçin).
+(Supabase kullanıyorsanız onun bağlantı adresini `DATABASE_URL` olarak girin.)
 
 ## 3. İnternet adresi
 **Settings → Networking → Generate Domain** → `kale-xxxx.up.railway.app` gibi bir adres verir.
@@ -28,7 +29,7 @@ Site bu adreste HTTPS ile hemen açılır. Domain almadan kullanmaya başlayabil
 4. Birkaç dakika içinde Railway "verified" der ve sertifikayı kendisi alır.
 
 ## Ortam ayarları
-Dockerfile hepsini ayarlar (`KALE_DATA=/data`, `KALE_SECURE=1`; portu Railway verir). Ek bir şey gerekmez.
+Dockerfile gerisini ayarlar (`KALE_SECURE=1`; portu Railway verir). Gereken tek ayar `DATABASE_URL`.
 
 ## Yedek
-Railway → Volume → **Backups** sekmesinden otomatik yedek açılabilir.
+Railway → Postgres → **Backups** sekmesinden otomatik yedek açılabilir.

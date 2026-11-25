@@ -1,19 +1,19 @@
-# Kale — tek kapsayıcı. Railway, Render, Fly vb. bu dosyayı otomatik bulur ve derler.
+# Kale — tek kapsayıcı (Railway, Render, Fly, kendi sunucunuz). Veritabanı: DATABASE_URL (Postgres).
 FROM rust:1-bookworm AS build
 WORKDIR /src
 COPY Cargo.toml Cargo.lock build.rs ./
 COPY cpp cpp
 COPY src src
-RUN cargo build --release && cargo test --release --quiet
+COPY api api
+RUN cargo build --release --bin kale && cargo test --release --lib --quiet
 
 FROM debian:bookworm-slim
-RUN useradd --system --uid 10001 kale && mkdir -p /data && chown kale /data
+# TLS kök sertifikaları programın içinde (webpki-roots); ek paket gerekmez.
+RUN useradd --system --uid 10001 kale
 COPY --from=build /src/target/release/kale /app/kale
 COPY web /app/web
 WORKDIR /app
-ENV KALE_DATA=/data KALE_WEB=/app/web KALE_SECURE=1 PORT=8080
-# /data kalıcı disk (volume) olmalı: veritabanı ve sunucu anahtarı burada
-VOLUME /data
+ENV KALE_WEB=/app/web KALE_SECURE=1 PORT=8080
 EXPOSE 8080
-# Barındırma servislerinin diskleri root sahipli bağlanır: önce sahipliği düzelt, sonra yetkisiz kullanıcıya geç.
-CMD ["sh", "-c", "chown -R kale /data && exec setpriv --reuid=kale --regid=kale --init-groups /app/kale"]
+USER kale
+CMD ["/app/kale"]

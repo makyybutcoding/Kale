@@ -66,7 +66,7 @@ Domain henüz yoksa site geçici olarak **https://IP-ADRESİ.sslip.io** adresind
 ```bash
 cd ~/kale && git pull && sudo bash dagitim/oracle-kur.sh kaleyonetim.com.tr
 ```
-Veriler (`/var/lib/kale`) korunur; yedekler her gece `/var/backups/kale`'de.
+Veriler (sunucudaki Postgres) korunur; yedekler her gece `/var/backups/kale`'de.
 
 ## Sorun olursa
 - `journalctl -u kale -n 50` ve `journalctl -u caddy -n 50` çıktısını gönderin.

@@ -51,7 +51,7 @@ const ok = (c, m) => { console.log((c ? 'GEÇTİ ' : 'KALDI ') + m); if (!c) pro
   await o.locator('.thread', { hasText: 'otopark' }).locator('.msg:not(.reply) .msg-del').click(); await confirm(o);
   ok(await o.locator('.thread').count() === before - 1, 'ana yönetici konuşmayı yanıtlarıyla birlikte sildi');
   // 7) Veritabanında içerik şifreli
-  const plain = execSync(`python3 -c "import sqlite3;c=sqlite3.connect('${S}/km/kale.db');print(sum(1 for (ct,) in c.execute('select ct from messages') if 'merhaba' in ct.lower() or 'olacağım' in ct))"`).toString().trim();
+  const plain = require('./pg')(`SELECT count(*) FROM messages WHERE lower(ct) LIKE '%merhaba%' OR ct LIKE '%olacağım%'`);
   ok(plain === '0', 'veritabanında mesaj içeriği düz metin değil');
   // 8) Uzun, boşluksuz mesaj telefonda taşmıyor
   await o.fill('[data-draft=new]', 'X'.repeat(3000)); await o.click('[data-action=msg-send][data-parent=""]'); await o.waitForTimeout(600);

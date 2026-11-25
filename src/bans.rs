@@ -6,7 +6,7 @@
 //! Engeller veritabanında tutulur; sunucu yeniden başlasa da sürer. Başkası bilerek
 //! bir hesabı kilitleyebileceği için yöneticiler panelden engeli kaldırabilir.
 
-use rusqlite::{params, Connection, OptionalExtension};
+use sqlx::{PgPool, Row};
 
 /// Bir engel basamağını tetikleyen hatalı deneme sayısı.
 pub const FAILS_PER_STEP: i64 = 4;
@@ -17,25 +17,6 @@ pub const PERMANENT: i64 = -1;
 /// Son hatalı denemeden bu kadar süre sonra sayaç sıfırlanır (seviye korunur).
 const FAILS_RESET_AFTER: i64 = 24 * 3600;
 
-pub fn init(conn: &Connection) -> rusqlite::Result<()> {
-    conn.execute_batch(
-        r#"
-        CREATE TABLE IF NOT EXISTS bans (
-            id           INTEGER PRIMARY KEY,
-            key          TEXT NOT NULL UNIQUE,   -- tür:şirket:kişi
-            kind         TEXT NOT NULL,          -- 'staff' | 'owner'
-            company_id   INTEGER,                -- var olmayan şirket adlarında boş
-            who          TEXT NOT NULL,          -- personelin girdiği ad; yönetici girişinde 'Ana yönetici' 
-            fails        INTEGER NOT NULL DEFAULT 0,
-            level        INTEGER NOT NULL DEFAULT 0,
-            banned_until INTEGER NOT NULL DEFAULT 0,
-            last_fail    INTEGER NOT NULL DEFAULT 0
-        );
-        CREATE INDEX IF NOT EXISTS bans_by_company ON bans(company_id);
-        "#,
-    )
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Status {
     Free,
@@ -43,7 +24,7 @@ pub enum Status {
     Permanent,
 }
 
-/// `who_key`: personel için adın küçük harfli, boşlukları sadeleştirilmiş hâli.
+/// `who_key`: personel için adın sadeleştirilmiş hâli.
 pub fn key(kind: &str, company_key: &str, who_key: &str) -> String {
     format!("{kind}:{company_key}:{who_key}")
 }
@@ -58,33 +39,10 @@ fn decode(banned_until: i64, now: i64) -> Status {
     }
 }
 
-pub fn status(conn: &Connection, key: &str, now: i64) -> rusqlite::Result<Status> {
-    let until: Option<i64> = conn
-        .query_row("SELECT banned_until FROM bans WHERE key = ?1", params![key], |r| r.get(0))
-        .optional()?;
-    Ok(until.map(|u| decode(u, now)).unwrap_or(Status::Free))
-}
-
-/// Hatalı denemeyi kaydeder. Dönen değer: yeni durum ve (engel yoksa) kalan deneme hakkı.
-pub fn fail(
-    conn: &Connection,
-    key: &str,
-    kind: &str,
-    company_id: Option<i64>,
-    who: &str,
-    now: i64,
-) -> rusqlite::Result<(Status, i64)> {
-    let row: Option<(i64, i64, i64)> = conn
-        .query_row(
-            "SELECT fails, level, last_fail FROM bans WHERE key = ?1",
-            params![key],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-        )
-        .optional()?;
-    let (mut fails, mut level, last_fail) = row.unwrap_or((0, 0, 0));
-    if now - last_fail > FAILS_RESET_AFTER {
-        fails = 0;
-    }
+/// Bir hatalı denemenin sonucu (veritabanından bağımsız kural): (fails, level, banned_until).
+pub fn step(fails: i64, level: i64, last_fail: i64, now: i64) -> (i64, i64, i64) {
+    let mut fails = if now - last_fail > FAILS_RESET_AFTER { 0 } else { fails };
+    let mut level = level;
     fails += 1;
     let mut banned_until = 0;
     if fails >= FAILS_PER_STEP {
@@ -95,30 +53,77 @@ pub fn fail(
         };
         fails = 0;
     }
-    conn.execute(
-        "INSERT INTO bans (key, kind, company_id, who, fails, level, banned_until, last_fail)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
-         ON CONFLICT(key) DO UPDATE SET fails = ?5, level = ?6, banned_until = ?7, last_fail = ?8,
-                                        company_id = COALESCE(?3, company_id)",
-        params![key, kind, company_id, who, fails, level, banned_until, now],
-    )?;
+    (fails, level, banned_until)
+}
+
+pub async fn status(db: &PgPool, key: &str, now: i64) -> sqlx::Result<Status> {
+    let until: Option<i64> = sqlx::query_scalar("SELECT banned_until FROM bans WHERE key = $1")
+        .bind(key)
+        .fetch_optional(db)
+        .await?;
+    Ok(until.map(|u| decode(u, now)).unwrap_or(Status::Free))
+}
+
+/// Hatalı denemeyi kaydeder. Dönen değer: yeni durum ve (engel yoksa) kalan deneme hakkı.
+/// Aynı anda gelen denemeler birbirini ezmesin diye satır kilitlenir.
+pub async fn fail(
+    db: &PgPool,
+    key: &str,
+    kind: &str,
+    company_id: Option<i64>,
+    who: &str,
+    now: i64,
+) -> sqlx::Result<(Status, i64)> {
+    let mut tx = db.begin().await?;
+    sqlx::query("INSERT INTO bans (key, kind, company_id, who) VALUES ($1, $2, $3, $4) ON CONFLICT (key) DO NOTHING")
+        .bind(key)
+        .bind(kind)
+        .bind(company_id)
+        .bind(who)
+        .execute(&mut *tx)
+        .await?;
+    let row = sqlx::query("SELECT fails, level, last_fail FROM bans WHERE key = $1 FOR UPDATE")
+        .bind(key)
+        .fetch_one(&mut *tx)
+        .await?;
+    let (fails, level, banned_until) = step(row.get(0), row.get(1), row.get(2), now);
+    sqlx::query(
+        "UPDATE bans SET fails = $2, level = $3, banned_until = $4, last_fail = $5,
+                         company_id = COALESCE($6, company_id) WHERE key = $1",
+    )
+    .bind(key)
+    .bind(fails)
+    .bind(level)
+    .bind(banned_until)
+    .bind(now)
+    .bind(company_id)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
     Ok((decode(banned_until, now), FAILS_PER_STEP - fails))
 }
 
 /// Yöneticinin elle koyduğu engel ('manual'). Kademe ilerlemez; kaldırılınca sıfırlanır.
-pub fn manual(conn: &Connection, key: &str, company_id: i64, who: &str, until: i64, now: i64) -> rusqlite::Result<()> {
-    conn.execute(
+pub async fn manual(db: &PgPool, key: &str, company_id: i64, who: &str, until: i64, now: i64) -> sqlx::Result<()> {
+    sqlx::query(
         "INSERT INTO bans (key, kind, company_id, who, fails, level, banned_until, last_fail)
-         VALUES (?1, 'manual', ?2, ?3, 0, 0, ?4, ?5)
-         ON CONFLICT(key) DO UPDATE SET kind = 'manual', company_id = ?2, who = ?3, fails = 0, banned_until = ?4, last_fail = ?5",
-        params![key, company_id, who, until, now],
-    )?;
+         VALUES ($1, 'manual', $2, $3, 0, 0, $4, $5)
+         ON CONFLICT (key) DO UPDATE SET kind = 'manual', company_id = $2, who = $3, fails = 0,
+                                         banned_until = $4, last_fail = $5",
+    )
+    .bind(key)
+    .bind(company_id)
+    .bind(who)
+    .bind(until)
+    .bind(now)
+    .execute(db)
+    .await?;
     Ok(())
 }
 
 /// Başarılı girişte hatalı deneme sayacı sıfırlanır; ceza seviyesi korunur.
-pub fn success(conn: &Connection, key: &str) -> rusqlite::Result<()> {
-    conn.execute("UPDATE bans SET fails = 0 WHERE key = ?1", params![key])?;
+pub async fn success(db: &PgPool, key: &str) -> sqlx::Result<()> {
+    sqlx::query("UPDATE bans SET fails = 0 WHERE key = $1").bind(key).execute(db).await?;
     Ok(())
 }
 
@@ -139,10 +144,7 @@ pub fn message(st: Status, now: i64) -> String {
         Status::Permanent => "Bu hesap kalıcı olarak engellendi. \
              Şirket yöneticinizden engeli kaldırmasını isteyin."
             .to_string(),
-        Status::Until(u) => format!(
-            "Bu hesap {} süreyle engellendi.",
-            duration_tr(u - now)
-        ),
+        Status::Until(u) => format!("Bu hesap {} süreyle engellendi.", duration_tr(u - now)),
         Status::Free => String::new(),
     }
 }
@@ -151,58 +153,34 @@ pub fn message(st: Status, now: i64) -> String {
 mod tests {
     use super::*;
 
-    fn db() -> Connection {
-        let c = Connection::open_in_memory().unwrap();
-        init(&c).unwrap();
-        c
-    }
-
+    /// Kuralların kendisi: veritabanı gerektirmez.
     #[test]
     fn escalates_30m_1h_3h_1d_1w_then_permanent() {
-        let c = db();
-        let k = key("staff", "acme", "ayşe yılmaz");
+        let (mut fails, mut level, mut last) = (0, 0, 0);
         let mut now = 1_000_000;
-        let expected = [1800, 3600, 3 * 3600, 86400, 7 * 86400];
-        for (i, secs) in expected.iter().enumerate() {
+        for (i, secs) in [1800, 3600, 3 * 3600, 86400, 7 * 86400].iter().enumerate() {
             for attempt in 1..FAILS_PER_STEP {
-                let (st, left) = fail(&c, &k, "staff", Some(1), "Ayşe Yılmaz", now).unwrap();
-                assert_eq!(st, Status::Free, "basamak {i}, deneme {attempt}");
-                assert_eq!(left, FAILS_PER_STEP - attempt);
+                let (f, l, until) = step(fails, level, last, now);
+                assert_eq!(until, 0, "basamak {i}, deneme {attempt}");
+                assert_eq!(FAILS_PER_STEP - f, FAILS_PER_STEP - attempt);
+                (fails, level, last) = (f, l, now);
             }
-            let (st, _) = fail(&c, &k, "staff", Some(1), "Ayşe Yılmaz", now).unwrap();
-            assert_eq!(st, Status::Until(now + secs), "basamak {i}");
-            assert_eq!(status(&c, &k, now + secs - 1).unwrap(), Status::Until(now + secs));
-            now += secs; // engel biter
-            assert_eq!(status(&c, &k, now).unwrap(), Status::Free);
+            let (f, l, until) = step(fails, level, last, now);
+            assert_eq!(until, now + secs, "basamak {i}");
+            (fails, level, last) = (f, l, now);
+            now += secs;
         }
-        for _ in 0..FAILS_PER_STEP {
-            fail(&c, &k, "staff", Some(1), "Ayşe Yılmaz", now).unwrap();
+        for _ in 0..FAILS_PER_STEP - 1 {
+            let (f, l, _) = step(fails, level, last, now);
+            (fails, level, last) = (f, l, now);
         }
-        assert_eq!(status(&c, &k, now + 10 * 365 * 86400).unwrap(), Status::Permanent);
+        assert_eq!(step(fails, level, last, now).2, PERMANENT);
     }
 
     #[test]
-    fn success_resets_counter_but_keeps_level() {
-        let c = db();
-        let k = key("staff", "acme", "can");
-        for _ in 0..3 {
-            fail(&c, &k, "staff", None, "Can", 100).unwrap();
-        }
-        success(&c, &k).unwrap();
-        let (_, left) = fail(&c, &k, "staff", None, "Can", 101).unwrap();
-        assert_eq!(left, FAILS_PER_STEP - 1, "başarılı girişten sonra sayaç baştan başlamalı");
-    }
-
-    #[test]
-    fn accounts_are_separate() {
-        let c = db();
-        for _ in 0..FAILS_PER_STEP {
-            fail(&c, &key("staff", "a", "ayşe"), "staff", None, "Ayşe", 10).unwrap();
-        }
-        assert!(matches!(status(&c, &key("staff", "a", "ayşe"), 11).unwrap(), Status::Until(_)));
-        assert_eq!(status(&c, &key("staff", "a", "mehmet"), 11).unwrap(), Status::Free, "başka kişi etkilenmez");
-        assert_eq!(status(&c, &key("staff", "b", "ayşe"), 11).unwrap(), Status::Free, "başka şirket etkilenmez");
-        assert_eq!(status(&c, &key("owner", "a", "-"), 11).unwrap(), Status::Free, "yönetici girişi ayrı");
+    fn counter_resets_after_a_quiet_day_but_level_stays() {
+        let (f, l, _) = step(3, 2, 0, 24 * 3600 + 1);
+        assert_eq!((f, l), (1, 2));
     }
 
     #[test]
@@ -215,15 +193,63 @@ mod tests {
         assert_eq!(duration_tr(20), "1 dakika");
     }
 
-    #[test]
-    fn manual_ban_blocks_and_does_not_escalate() {
-        let c = db();
-        manual(&c, "staff:a:veli", 1, "Veli", 1000 + 3600, 1000).unwrap();
-        assert_eq!(status(&c, "staff:a:veli", 1001).unwrap(), Status::Until(4600));
-        assert_eq!(status(&c, "staff:a:veli", 5000).unwrap(), Status::Free);
-        manual(&c, "staff:a:veli", 1, "Veli", PERMANENT, 6000).unwrap();
-        assert_eq!(status(&c, "staff:a:veli", 9_999_999).unwrap(), Status::Permanent);
-        let level: i64 = c.query_row("SELECT level FROM bans WHERE key = 'staff:a:veli'", [], |r| r.get(0)).unwrap();
+    /// Veritabanıyla: KALE_TEST_DATABASE_URL verilmişse çalışır (ör. yerel Postgres).
+    async fn test_db() -> Option<PgPool> {
+        let url = std::env::var("KALE_TEST_DATABASE_URL").ok()?;
+        Some(crate::db::connect(&url, 2).await.expect("test veritabanı"))
+    }
+
+    fn uniq(p: &str) -> String {
+        format!("test:{p}:{}", crate::hex(&crate::random_bytes::<6>()))
+    }
+
+    #[tokio::test]
+    async fn db_accounts_are_separate_and_success_resets() {
+        let Some(db) = test_db().await else { return };
+        let (a, b) = (uniq("ayse"), uniq("mehmet"));
+        for _ in 0..FAILS_PER_STEP {
+            fail(&db, &a, "staff", None, "Ayşe", 10).await.unwrap();
+        }
+        assert!(matches!(status(&db, &a, 11).await.unwrap(), Status::Until(_)));
+        assert_eq!(status(&db, &b, 11).await.unwrap(), Status::Free);
+        let c = uniq("can");
+        for _ in 0..3 {
+            fail(&db, &c, "staff", None, "Can", 100).await.unwrap();
+        }
+        success(&db, &c).await.unwrap();
+        let (_, left) = fail(&db, &c, "staff", None, "Can", 101).await.unwrap();
+        assert_eq!(left, FAILS_PER_STEP - 1);
+    }
+
+    #[tokio::test]
+    async fn db_concurrent_failures_are_all_counted() {
+        let Some(db) = test_db().await else { return };
+        let k = uniq("paralel");
+        let jobs: Vec<_> = (0..FAILS_PER_STEP)
+            .map(|_| {
+                let (db, k) = (db.clone(), k.clone());
+                tokio::spawn(async move { fail(&db, &k, "staff", None, "X", 50).await.unwrap() })
+            })
+            .collect();
+        for j in jobs {
+            j.await.unwrap();
+        }
+        assert_eq!(status(&db, &k, 51).await.unwrap(), Status::Until(50 + STEPS[0]));
+    }
+
+    #[tokio::test]
+    async fn db_manual_ban_does_not_escalate() {
+        let Some(db) = test_db().await else { return };
+        let k = uniq("veli");
+        sqlx::query("INSERT INTO companies (name, name_key, auth_hash, kdf_salt, wrapped_dk, wrap_iv, otp_secret, period, plan, created_at, trial_until) VALUES ($1,$1,'','','','',''::bytea,1800,'aylik',0,0) ON CONFLICT DO NOTHING")
+            .bind(&k).execute(&db).await.unwrap();
+        let cid: i64 = sqlx::query_scalar("SELECT id FROM companies WHERE name_key = $1").bind(&k).fetch_one(&db).await.unwrap();
+        manual(&db, &k, cid, "Veli", 1000 + 3600, 1000).await.unwrap();
+        assert_eq!(status(&db, &k, 1001).await.unwrap(), Status::Until(4600));
+        manual(&db, &k, cid, "Veli", PERMANENT, 6000).await.unwrap();
+        assert_eq!(status(&db, &k, 9_999_999).await.unwrap(), Status::Permanent);
+        let level: i64 = sqlx::query_scalar("SELECT level FROM bans WHERE key = $1").bind(&k).fetch_one(&db).await.unwrap();
         assert_eq!(level, 0);
+        sqlx::query("DELETE FROM companies WHERE id = $1").bind(cid).execute(&db).await.unwrap();
     }
 }

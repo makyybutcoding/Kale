@@ -49,7 +49,7 @@ const ok = (c, m) => { console.log((c ? 'GEÇTİ ' : 'KALDI ') + m); if (!c) pro
   await o.evaluate(async () => fetch('/api/sessions/revoke', { method: 'POST' }));
   await s.reload(); await s.waitForTimeout(1000);
   ok(s.url().includes('panel.html') && await s.locator('#me-role').innerText() === 'Yönetici', 'toplu çıkarmadan sonra yönetici hâlâ içeride');
-  const exp = require('child_process').execSync(`python3 -c "import sqlite3,time;c=sqlite3.connect('${S}/kd/kale.db');print(round((c.execute(\\"select max(expires_at) from sessions where role='admin'\\").fetchone()[0]-time.time())/86400))"`).toString().trim();
+  const exp = require('./pg')(`SELECT round((max(expires_at) - extract(epoch from now())) / 86400) FROM sessions WHERE role = 'admin'`);
   ok(Number(exp) >= 89, `yönetici oturumu ${exp} gün geçerli (kullandıkça uzuyor)`);
 
   // Yetkiyi al -> personel; sonra çıkar -> giriş ekranı

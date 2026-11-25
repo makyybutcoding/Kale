@@ -6,7 +6,7 @@
 #   sudo bash dagitim/oracle-kur.sh kaleyonetim.com.tr    # domain alındıktan sonra
 #
 # Aynı komut güncelleme için de çalışır: `git pull` sonra tekrar çalıştırın; veriler korunur.
-# Ne yapar: derleme araçları + Rust kurar, Kale'yi derler, /opt/kale'ye koyar, systemd hizmeti
+# Ne yapar: derleme araçları + Rust kurar, Postgres kurar, Kale'yi derler, /opt/kale'ye koyar, systemd hizmeti
 # açar, Caddy ile otomatik HTTPS sertifikası alır, 80/443 portlarını açar, günlük yedek kurar.
 set -euo pipefail
 export HOME="${HOME:-/root}"   # cloud-init gibi HOME tanımsız ortamlarda rustup için
@@ -35,7 +35,7 @@ say "Adres: https://$DOMAIN"
 say "Paketler kuruluyor"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
-apt-get install -y -q build-essential pkg-config curl git sqlite3 caddy iptables-persistent
+apt-get install -y -q build-essential pkg-config curl git postgresql caddy iptables-persistent
 
 # --- Rust --------------------------------------------------------------------
 export RUSTUP_HOME=/opt/rust/rustup CARGO_HOME=/opt/rust/cargo PATH="/opt/rust/cargo/bin:$PATH"
@@ -55,7 +55,10 @@ cargo test --release --quiet
 say "Kuruluyor"
 id kale >/dev/null 2>&1 || useradd --system --home /opt/kale --shell /usr/sbin/nologin kale
 install -d -o root -g root /opt/kale
-install -d -o kale -g kale -m 700 /var/lib/kale
+# Veritabanı: aynı makinedeki Postgres; "kale" kullanıcısı parolasız (yalnızca yerel soketten) bağlanır
+systemctl enable --now postgresql >/dev/null 2>&1 || true
+runuser -u postgres -- psql -tAc "SELECT 1 FROM pg_roles WHERE rolname='kale'" | grep -q 1 || runuser -u postgres -- createuser kale
+runuser -u postgres -- psql -tAc "SELECT 1 FROM pg_database WHERE datname='kale'" | grep -q 1 || runuser -u postgres -- createdb -O kale kale
 install -m 755 target/release/kale /opt/kale/kale.yeni && mv /opt/kale/kale.yeni /opt/kale/kale
 rm -rf /opt/kale/web.yeni && cp -r web /opt/kale/web.yeni && rm -rf /opt/kale/web && mv /opt/kale/web.yeni /opt/kale/web
 install -m 755 dagitim/yedekle.sh /opt/kale/yedekle.sh

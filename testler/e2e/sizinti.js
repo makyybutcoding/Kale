@@ -16,7 +16,7 @@ const ok = (c, m) => { console.log((c ? 'GEÇTİ ' : 'KALDI ') + m); if (!c) pro
     await p.waitForURL('**/panel.html**', { timeout: 8000 }).catch(() => {}); await p.waitForTimeout(900);
     return p;
   };
-  const sql = (q) => require('child_process').execSync(`python3 -c "import sqlite3;c=sqlite3.connect('${S}/kz/kale.db');c.execute(\\"${q}\\");c.commit()"`);
+  const sql = require('./pg');
 
   // Şirket
   const o = await page();
@@ -32,7 +32,7 @@ const ok = (c, m) => { console.log((c ? 'GEÇTİ ' : 'KALDI ') + m); if (!c) pro
   ok(await role(ali) === 'Personel' && await role(veli) === 'Personel', 'üç personel girdi');
 
   // 1) Kod kendi kendine değişince (süre dolunca) kimse atılmaz
-  sql('update companies set otp_secret = randomblob(32)');
+  sql(`UPDATE companies SET otp_secret = decode(md5(random()::text) || md5(random()::text), 'hex')`);
   ok(await role(ali) === 'Personel', 'kod değişti, Ali hâlâ kanalda');
   await o.reload(); await o.waitForTimeout(1000); await o.click('[data-view=erisim]'); await o.waitForTimeout(400);
   code = await codeOf(o);

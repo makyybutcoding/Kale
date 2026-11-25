@@ -1,8 +1,8 @@
 # /etc/systemd/system/kale.service
 [Unit]
 Description=Kale
-After=network-online.target
-Wants=network-online.target
+After=network-online.target postgresql.service
+Wants=network-online.target postgresql.service
 
 [Service]
 User=kale
@@ -11,7 +11,7 @@ WorkingDirectory=/opt/kale
 ExecStart=/opt/kale/kale
 Environment=KALE_HOST=127.0.0.1
 Environment=PORT=8080
-Environment=KALE_DATA=/var/lib/kale
+Environment=DATABASE_URL=postgres:///kale?host=/var/run/postgresql
 Environment=KALE_WEB=/opt/kale/web
 Environment=KALE_SECURE=1
 Restart=always
@@ -21,7 +21,6 @@ NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
-ReadWritePaths=/var/lib/kale
 
 [Install]
 WantedBy=multi-user.target

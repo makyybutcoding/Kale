@@ -1,7 +1,7 @@
 const { chromium } = require('playwright'); const { execSync } = require('child_process');
 const S = process.argv[2], B = 'http://localhost:8093/';
 const ok = (c, m) => console.log((c ? 'GEÇTİ ' : 'KALDI ') + m);
-const sql = (q) => execSync(`python3 -c "import sqlite3;c=sqlite3.connect('${S}/kb/kale.db');r=c.execute(\\"${q}\\").fetchall();c.commit();print(r)"`).toString().trim();
+const sql = require('./pg');
 (async () => {
   const b = await chromium.launch();
   // Testler Türkçe metinlerle yazıldı: tarayıcı dili Türkçe olsun (site dili tarayıcıdan seçiliyor)
@@ -24,14 +24,14 @@ const sql = (q) => execSync(`python3 -c "import sqlite3;c=sqlite3.connect('${S}/
 
   // Basamaklar: süreyi doldur, 4 yanlış daha
   for (const [lvl, beklenen] of [[2, '1 saat'], [3, '3 saat'], [4, '1 gün'], [5, '7 gün'], [6, 'kalıcı']]) {
-    sql(`UPDATE bans SET banned_until = strftime('%s','now') - 1 WHERE kind='staff'`);
+    sql(`UPDATE bans SET banned_until = extract(epoch from now())::bigint - 1 WHERE kind='staff'`);
     for (let i = 0; i < 3; i++) await login(await bad());
     r = await login(await bad());
     const rx = beklenen === 'kalıcı' ? /hesap kalıcı olarak engellendi/ : new RegExp(beklenen);
     ok(r[0] === 429 && rx.test(r[1]), `${lvl}. engel (${beklenen}): "${r[1]}"`);
   }
-  ok(sql(`SELECT level, banned_until FROM bans WHERE kind='staff'`).includes('6, -1'), 'veritabanında seviye 6, kalıcı (-1)');
-  sql(`UPDATE bans SET banned_until = 0 WHERE 0`); // değişiklik yok
+  ok(sql(`SELECT level, banned_until FROM bans WHERE kind='staff'`).includes('6|-1'), 'veritabanında seviye 6, kalıcı (-1)');
+  sql(`UPDATE bans SET banned_until = 0 WHERE false`); // değişiklik yok
   r = await login(await code()); ok(r[0] === 429, 'kalıcı engel: doğru şifre yine reddediliyor');
 
   // Başka şirket / başka giriş türü etkilenmiyor
@@ -48,7 +48,7 @@ const sql = (q) => execSync(`python3 -c "import sqlite3;c=sqlite3.connect('${S}/
   await o.click('[data-action=unban]'); await o.waitForSelector('#confirm[open]'); await o.click('#confirm-yes'); await o.waitForTimeout(600);
   ok(await o.locator('text=Engellenen hesaplar').count() === 0, 'engel kaldırılınca liste boşaldı');
   r = await login(await code()); ok(r[0] === 200, 'engel kaldırıldı: doğru şifreyle giriş yapıldı');
-  ok(sql(`SELECT count(*) FROM bans`).includes('0'), 'ceza seviyesi sıfırlandı (kayıt silindi)');
+  ok(sql(`SELECT count(*) FROM bans`) === '0', 'ceza seviyesi sıfırlandı (kayıt silindi)');
 
   // Başarılı giriş sayacı sıfırlar
   const api2 = await b.newContext();
