@@ -14,7 +14,8 @@ export async function api(path, { method = "GET", body } = {}) {
   if (!res.ok) {
     if (data.test_kapisi) { // test parolası girilmemiş ya da süresi dolmuş
       document.cookie = "kale_test_ok=; Path=/; Max-Age=0";
-      location.replace(new URL("kilit.html?r=" + encodeURIComponent(location.pathname + location.search + location.hash), location.href).href);
+      // "#" kısmında taşınır ki davet anahtarı (#davet=) sunucuya gitmesin
+      location.replace(new URL("kilit.html#r=" + encodeURIComponent(location.pathname + location.search + location.hash), location.href).href);
     }
     const err = new Error(data.error || `${tr("Sunucudan beklenmeyen yanıt")} (HTTP ${res.status}). ${tr("Lütfen tekrar deneyin.")}`);
     err.status = res.status;

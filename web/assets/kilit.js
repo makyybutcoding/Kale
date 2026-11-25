@@ -8,10 +8,17 @@ bindThemeButtons();
 
 const $ = (id) => document.getElementById(id);
 
-// Girişten sonra dönülecek sayfa: yalnızca bu sitedeki bir yol (davet bağlantısının # kısmı dahil)
+// Girişten sonra dönülecek sayfa. Adres "#r=" içinde gelir (sunucuya gitmez; davet anahtarı içerebilir).
+// Yalnızca bu sitedeki bir sayfaya dönülür: adres tam olarak çözülüp kaynağı (origin) karşılaştırılır;
+// sekme / satır sonu gibi gizli karakterlerle yapılan "başka siteye yönlendirme" denemeleri reddedilir.
 function hedef() {
-  const r = new URLSearchParams(location.search).get("r") || "";
-  return /^\/(?!\/)/.test(r) && !r.includes("\\") ? r : "./";
+  const r = new URLSearchParams(location.hash.slice(1)).get("r") || "";
+  if (!r.startsWith("/") || /[\u0000-\u001f\u007f\\]/.test(r)) return "./";
+  try {
+    const u = new URL(r, location.origin);
+    if (u.origin !== location.origin) return "./";
+    return u.pathname + u.search + u.hash;
+  } catch { return "./"; }
 }
 const gec = () => location.replace(hedef());
 
