@@ -1,0 +1,90 @@
+# Kale masaüstü: Windows kurulum dosyasını (KaleSetup.exe) GitHub'ın Windows makinesinde derler.
+# Elle başlatmak: GitHub → Actions → "Masaüstü (Windows kurulum dosyası)" → Run workflow.
+# Çıktı: web/indir/KaleSetup.exe + surum.json aynı dala kaydedilir (site indirme sayfası bunları sunar);
+# ayrıca çalıştırmanın "Artifacts" bölümünde KaleSetup.
+name: Masaüstü (Windows kurulum dosyası)
+
+on:
+  workflow_dispatch:
+    inputs:
+      kale_url:
+        description: "Uygulamanın açacağı Kale adresi"
+        required: false
+        default: "https://kale-wine.vercel.app"
+  push:
+    paths:
+      - "masaustu/**"
+      - ".github/workflows/masaustu.yml"
+
+permissions:
+  contents: write   # hazır kurulum dosyasını web/indir/'e kaydetmek için
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: masaustu
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: masaustu/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: masaustu/src-tauri
+
+      - run: npm ci
+
+      - name: Derle (NSIS, LZMA sıkıştırmalı kurulum)
+        env:
+          KALE_URL: ${{ github.event.inputs.kale_url || 'https://kale-wine.vercel.app' }}
+        run: npx tauri build
+
+      - name: KaleSetup.exe adını ver
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          Copy-Item $exe.FullName KaleSetup.exe
+          "Boyut: {0:N1} MB" -f ((Get-Item KaleSetup.exe).Length / 1MB)
+          (Get-FileHash KaleSetup.exe -Algorithm SHA256).Hash | Out-File KaleSetup.exe.sha256 -Encoding ascii
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KaleSetup
+          path: |
+            masaustu/KaleSetup.exe
+            masaustu/KaleSetup.exe.sha256
+          retention-days: 30
+
+      - name: Siteye koy (web/indir/)
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        working-directory: .
+        run: |
+          New-Item -ItemType Directory -Force web/indir | Out-Null
+          Copy-Item masaustu/KaleSetup.exe web/indir/KaleSetup.exe -Force
+          $exe = Get-Item web/indir/KaleSetup.exe
+          $surum = (Get-Content masaustu/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          [ordered]@{
+            surum    = $surum
+            boyut_mb = [math]::Round($exe.Length / 1MB, 1)
+            sha256   = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+            tarih    = (Get-Date -Format "yyyy-MM-dd")
+          } | ConvertTo-Json | Set-Content web/indir/surum.json -Encoding utf8NoBOM
+          Get-Content web/indir/surum.json
+          git config user.name "kale-masaustu-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add web/indir/KaleSetup.exe web/indir/surum.json
+          git diff --cached --quiet
+          if ($LASTEXITCODE -eq 0) { "Değişiklik yok"; exit 0 }
+          git commit -m "Masaüstü: KaleSetup.exe $surum (otomatik derleme)"
+          git pull --rebase origin $env:GITHUB_REF_NAME
+          git push origin HEAD:$env:GITHUB_REF_NAME

@@ -1,9 +1,16 @@
 //! Vercel sunucusuz fonksiyonu: /api/* isteklerinin hepsi buraya yönlenir (bkz. vercel.json).
 //! Web sayfaları Vercel'in CDN'inden statik olarak sunulur; veritabanı Supabase (Postgres).
 
-use axum::{body::Body, http::{Request, Uri}};
+use std::{convert::Infallible, sync::OnceLock};
+
+use axum::{
+    body::Body,
+    http::{Request, StatusCode, Uri},
+    response::{IntoResponse, Response},
+    Json, Router,
+};
 use kale::{api_router, AppState};
-use tower::ServiceBuilder;
+use tower::{ServiceBuilder, ServiceExt};
 use vercel_runtime::{axum::VercelLayer, Error};
 
 /// vercel.json, `/api/me` gibi istekleri `/api/kale?__p=me` olarak bu fonksiyona yönlendirir.
@@ -57,14 +64,44 @@ fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// Uygulama fonksiyon açılırken bir kez kurulur. Veritabanına bağlanılamazsa fonksiyon çökmez:
+/// her istek, sorunun ne olduğunu söyleyen bir JSON hata alır (Vercel bir sonraki soğuk
+/// başlangıçta yeniden dener).
+static APP: OnceLock<Result<Router, String>> = OnceLock::new();
+
+/// Kullanıcıya gösterilen açıklama: parola ya da adres gibi gizli bilgi içermez.
+fn public_reason(e: &str) -> &'static str {
+    if e.contains("Veritabanı adresi yok") {
+        "Sunucu ayarı eksik: Vercel'de DATABASE_URL tanımlı değil."
+    } else if e.contains("password authentication") || e.contains("Tenant or user not found") || e.contains("does not exist") {
+        "Veritabanı parolası ya da kullanıcı adı hatalı (DATABASE_URL)."
+    } else if e.contains("invalid") || e.contains("URL") || e.contains("url") {
+        "DATABASE_URL adresi geçersiz görünüyor."
+    } else {
+        "Sunucu veritabanına bağlanamadı. Biraz sonra tekrar deneyin."
+    }
+}
+
+async fn handle(req: Request<Body>) -> Result<Response, Infallible> {
+    let req = restore_path(req);
+    match APP.get().expect("başlatıldı") {
+        Ok(router) => router.clone().oneshot(req).await,
+        Err(e) => Ok((
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(serde_json::json!({ "error": public_reason(e) })),
+        )
+            .into_response()),
+    }
+}
+
 #[tokio::main]
 async fn main() -> Result<(), Error> {
-    // Her fonksiyon kopyası az sayıda eşzamanlı istek işler; birkaç bağlantı yeter.
-    let state = AppState::from_env(3).await.map_err(|e| -> Error { e.into() })?;
-    let svc = ServiceBuilder::new()
-        .layer(VercelLayer::new())
-        .map_request(restore_path)
-        .service(api_router(state));
+    let app = AppState::from_env(3).await.map(api_router).map_err(|e| {
+        eprintln!("Kale başlatılamadı: {e}"); // ayrıntı yalnızca Vercel günlüğünde
+        e
+    });
+    let _ = APP.set(app);
+    let svc = ServiceBuilder::new().layer(VercelLayer::new()).service(tower::service_fn(handle));
     vercel_runtime::run(svc).await
 }
 

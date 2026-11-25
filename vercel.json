@@ -6,7 +6,7 @@
   "outputDirectory": "web",
   "cleanUrls": false,
   "rewrites": [
-    { "source": "/api/:path((?!kale$).*)", "destination": "/api/kale?__p=:path" }
+    { "source": "/api/:path*", "destination": "/api/kale?__p=:path*" }
   ],
   "headers": [
     {

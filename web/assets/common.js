@@ -1,5 +1,5 @@
 // Kale — ortak yardımcılar: API, ikonlar, bildirimler, tema.
-import { LANG, LOCALE, mountLangSwitcher } from "./i18n.js";
+import { LANG, LOCALE, mountLangSwitcher, tr } from "./i18n.js";
 export { LANG, LOCALE, mountLangSwitcher };
 
 export async function api(path, { method = "GET", body } = {}) {
@@ -14,9 +14,10 @@ export async function api(path, { method = "GET", body } = {}) {
   if (!res.ok) {
     if (data.test_kapisi) { // test parolası girilmemiş ya da süresi dolmuş
       document.cookie = "kale_test_ok=; Path=/; Max-Age=0";
-      location.replace(new URL("kilit.html?r=" + encodeURIComponent(location.pathname + location.search + location.hash), location.href).href);
+      // "#" kısmında taşınır ki davet anahtarı (#davet=) sunucuya gitmesin
+      location.replace(new URL("kilit.html#r=" + encodeURIComponent(location.pathname + location.search + location.hash), location.href).href);
     }
-    const err = new Error(data.error || "Bir şeyler ters gitti. Lütfen tekrar deneyin.");
+    const err = new Error(data.error || `${tr("Sunucudan beklenmeyen yanıt")} (HTTP ${res.status}). ${tr("Lütfen tekrar deneyin.")}`);
     err.status = res.status;
     throw err;
   }
@@ -33,6 +34,7 @@ const P = {
   megaphone: '<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1Z"/><path d="M15 8a5 5 0 0 1 0 8M18 5a9 9 0 0 1 0 14"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
   database: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+  download: '<path d="M12 3v12m0 0 5-5m-5 5-5-5M4 21h16"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 9.2-9.2M17 6l3 3M14 9l2 2"/>',
   users: '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6.3"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>',

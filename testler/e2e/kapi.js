@@ -9,10 +9,11 @@ const ok = (c, m) => { console.log((c ? 'GEÇTİ ' : 'KALDI ') + m); if (!c) pro
   const b = await chromium.launch(); const errs = [];
   const ctx = await b.newContext({ locale: 'tr-TR', viewport: { width: 1280, height: 860 } });
   const p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(String(e)));
+  const sunucuyaGiden = []; ctx.on('request', (r) => sunucuyaGiden.push(r.url() + ' ' + (r.postData() || '')));
 
   // Parolasız: sayfa kapıya, API 401
   await p.goto(U + '/giris.html#davet=ornek'); await p.waitForURL('**/kilit.html**');
-  ok(p.url().includes('kilit.html?r='), 'parolasız ziyaretçi kapı sayfasına yönlendi');
+  ok(p.url().includes('kilit.html#r='), 'parolasız ziyaretçi kapı sayfasına yönlendi (dönüş adresi # içinde)');
   ok(decodeURIComponent(p.url()).includes('/giris.html#davet=ornek'), 'dönüş adresi davet (#) kısmıyla saklandı');
   const r1 = await p.evaluate(async () => { const r = await fetch('/api/companies/salt?name=x'); return [r.status, await r.json()]; });
   ok(r1[0] === 401 && r1[1].test_kapisi === true, 'parolasız API isteği reddedildi (401)');
@@ -33,6 +34,15 @@ const ok = (c, m) => { console.log((c ? 'GEÇTİ ' : 'KALDI ') + m); if (!c) pro
   const cookies = await ctx.cookies();
   const c = cookies.find((x) => x.name === 'kale_test');
   ok(c && c.httpOnly, 'kapı çerezi HttpOnly (sayfa betikleri okuyamaz)');
+  ok(!sunucuyaGiden.some((x) => /davet(=|%3D)/i.test(x)), 'davet anahtarı (#davet=) hiçbir istekle sunucuya gitmedi');
+  // Girişten sonra: başka siteye yönlendirme denemeleri (gizli sekme / satır sonu karakterleriyle) bu sitede kalır
+  for (const r of ['/\t/ornek.com', '/\n/ornek.com', '//ornek.com', 'https://ornek.com']) {
+    const y = await ctx.newPage();
+    await y.route(/ornek\.com/, (rt) => rt.abort());
+    await y.goto(U + '/kilit.html#r=' + encodeURIComponent(r)); await y.waitForTimeout(900);
+    ok(y.url().startsWith(U), `yönlendirme "${JSON.stringify(r)}" bu sitede kaldı (${y.url().replace(U, '')})`);
+    await y.close();
+  }
   const r2 = await p.evaluate(async () => (await fetch('/api/companies/salt?name=x')).status);
   ok(r2 === 200, 'parola girildikten sonra API çalışıyor');
 
