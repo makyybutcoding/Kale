@@ -19,6 +19,7 @@ const p = await ctx.newPage();
 p.on('pageerror', e => console.log('JS HATASI', e.message));
 ```
 - Her yeni tarayıcı bağlamında önce kapıdan geçilir: herhangi bir sayfa açılınca `kilit.html` gelir → `#pw` alanına parola, `#go` düğmesi.
+- **Kapının deneme sınırı var (10 dakikada 20).** Kapıdan BİR KEZ geçin, `await ctx.storageState({ path: '.../ajan-NN/kapi.json' })` ile kaydedin; sonraki bağlamları `browser.newContext({ storageState: '.../ajan-NN/kapi.json', ... })` ile açın (oturum çerezi `kale_sid` de kaydedilir: farklı rol için yeni bağlamı açınca `await ctx.clearCookies({ name: 'kale_sid' })` yapın).
 - Bir betik en fazla ~2 dakika sürsün; uzun işleri parçalara bölün. Toplam süreniz ~20 dakika.
 - Sunucuyu durdurmayın, depodaki dosyaları DEĞİŞTİRMEYİN (yalnızca kendi rapor dosyanızı yazın).
 - Saniyede 5'ten fazla istek atmayın; kaba kuvvet denemeleri en fazla 30 istek.
