@@ -91,6 +91,23 @@ CREATE TABLE IF NOT EXISTS kv (
     key          TEXT PRIMARY KEY,
     value        BYTEA NOT NULL
 );
+
+-- Supabase, "public" şemasındaki tabloları kendi web API'siyle (anon / authenticated rolleri)
+-- dışarı açar. Kale bu API'yi kullanmaz: satır güvenliğini açıp (politika yok = hiçbir satır)
+-- bu rollerin yetkilerini kaldırıyoruz. Tabloların sahibi olan Kale bağlantısı etkilenmez.
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['companies','sessions','items','acks','messages','bans','rate','kv'] LOOP
+    EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+      EXECUTE format('REVOKE ALL ON TABLE %I FROM anon', t);
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+      EXECUTE format('REVOKE ALL ON TABLE %I FROM authenticated', t);
+    END IF;
+  END LOOP;
+END $$;
 "#;
 
 /// Bağlantı adresi sırasıyla: KALE_DATABASE_URL, DATABASE_URL, POSTGRES_URL

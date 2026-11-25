@@ -14,7 +14,9 @@ okuyamaz.** Personel, 30 veya 60 dakikada bir yenilenen 6 haneli şirket şifres
 | Katman | Dil | Görev |
 |---|---|---|
 | `cpp/otp.cpp` | **C++17** | SHA-256, HMAC-SHA256, dönen 6 haneli kod (TOTP, RFC 6238), sabit zamanlı doğrulama. Harici bağımlılık yok. |
-| `src/` | **Rust** (axum + SQLite) | API, oturumlar, kaba kuvvet sınırlaması, statik dosya sunumu. C++ motoruna FFI ile bağlanır (`build.rs` → `cc`). |
+| `src/` | **Rust** (axum + sqlx/Postgres) | API, oturumlar, kaba kuvvet sınırlaması. C++ motoruna FFI ile bağlanır (`build.rs` → `cc`). `src/lib.rs` ortak kod, `src/main.rs` tek başına sunucu. |
+| `api/kale.rs` | **Rust** | Aynı API'nin Vercel sunucusuz fonksiyonu (`vercel.json` ile `/api/*` buraya yönlenir). |
+| Veritabanı | Postgres | Supabase ya da herhangi bir Postgres. Şema ilk açılışta kendiliğinden kurulur. |
 | `web/` | **HTML** / CSS / JS | Tanıtım sitesi, kayıt, giriş ve panel. Web Crypto ile uçtan uca şifreleme. |
 
 ### Veriler neden bize ulaşmıyor?
@@ -34,28 +36,27 @@ Sayfa hiçbir üçüncü tarafa (font, CDN, analitik) istek atmaz; sıkı bir CS
 
 ## Çalıştırma
 
-Gereken: Rust (1.80+) ve bir C++17 derleyicisi (g++ / clang++ / MSVC).
+Gereken: Rust (1.80+), bir C++17 derleyicisi (g++ / clang++ / MSVC) ve bir Postgres
+(yerelde Docker ile: `docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=kale postgres:16`).
 
 ```bash
 cd kale
-cargo run --release
+DATABASE_URL=postgres://postgres:kale@localhost:5432/postgres cargo run --release
 # → http://localhost:8080
 ```
 
-Testler (C++ motoru RFC 4231 ve RFC 6238 test vektörleriyle doğrulanır):
-
-```bash
-cargo test
-```
+Testler: `cargo test` (C++ motoru RFC 4231 ve RFC 6238 test vektörleriyle doğrulanır);
+hepsi için `testler/hepsi.sh` (bkz. `testler/README.md`).
 
 Ortam değişkenleri:
 
 | Değişken | Varsayılan | Açıklama |
 |---|---|---|
 | `PORT` | `8080` | Dinlenecek port |
-| `KALE_DATA` | `data` | Veritabanı ve sunucu anahtarının klasörü |
+| `DATABASE_URL` | — | Postgres adresi (Supabase'de "Session pooler" adresi). `POSTGRES_URL` de okunur |
+| `KALE_SERVER_KEY` | — | İsteğe bağlı, 64 hex. Verilmezse veritabanında üretilip saklanır |
 | `KALE_WEB` | `web` | Statik dosyalar |
-| `KALE_SECURE` | — | `1` ise çerez `Secure` olarak işaretlenir (HTTPS'te açın) |
+| `KALE_SECURE` | — | `1` ise çerez `Secure` olarak işaretlenir (HTTPS'te açın; Vercel'de kendiliğinden) |
 
 > Web Crypto yalnızca güvenli bağlamda çalışır: `localhost` veya **HTTPS**. Canlıda mutlaka
 > HTTPS arkasında (ör. Caddy / nginx) çalıştırın.
@@ -80,7 +81,11 @@ yazıp özel mesajları okuyabilirdi. Mail ile giriş (gerçek hesaplar) gelince
   Engeller "Engellenen hesaplar"dan kaldırılır.
 
 ## Yayına alma
-Tek bir VPS yeter (Supabase gerekmez): bkz. `dagitim/README.md` (systemd + Caddy ile otomatik HTTPS, günlük yedek).
+- **Ücretsiz, kartsız:** Vercel + Supabase → `dagitim/VERCEL.md`
+- **Aylık ~5 $, terminalsiz:** Railway → `dagitim/RAILWAY.md`
+- **Kendi sunucunuz / Oracle:** `dagitim/ORACLE.md` (tek komut, Postgres dahil)
+
+Eski SQLite sürümü `yedek/sqlite-surumu` dalında saklanıyor.
 
 ## Roller
 
