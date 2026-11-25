@@ -7,6 +7,7 @@
   <meta name="description" content="Duyurular, toplantılar ve şirket verileri; uçtan uca şifreli, sadece şirketinizin içinde. Personel, her 30 dakikada yenilenen 6 haneli şirket şifresiyle girer.">
   <meta name="theme-color" content="#eceee8">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="preload" href="assets/fonts/bricolage-grotesque-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/style.css">
   <link rel="stylesheet" href="assets/landing.css">
@@ -17,7 +18,7 @@
 <header class="nav" id="nav">
   <div class="container nav-inner">
     <a href="./" class="logo" aria-label="Kale ana sayfa"><span class="logo-mark" data-icon="logo"></span>kale</a>
-    <nav class="nav-links" aria-label="Ana menü">
+    <nav class="nav-links" id="nav-links" aria-label="Ana menü">
       <a href="#nasil">Nasıl çalışır</a>
       <a href="#paneller">Paneller</a>
       <a href="#guvenlik">Güvenlik</a>
@@ -25,6 +26,7 @@
       <a href="#sss">Sorular</a>
     </nav>
     <div class="nav-actions">
+      <button class="icon-btn nav-menu-btn" id="nav-menu-btn" type="button" aria-label="Menüyü aç" aria-expanded="false" aria-controls="nav-links" data-icon="menu"></button>
       <button class="icon-btn" data-theme-toggle type="button"></button>
       <a href="giris.html" class="btn btn-ghost btn-sm nav-login">Giriş</a>
       <a href="kayit.html" class="btn btn-primary btn-sm">Hesap aç</a>
@@ -69,7 +71,7 @@
         </div>
         <div class="seal" aria-hidden="true">
           <svg viewBox="0 0 120 120"><defs><path id="c" d="M60 60 m-44 0 a44 44 0 1 1 88 0 a44 44 0 1 1 -88 0"/></defs>
-            <text><textPath href="#c">UÇTAN UCA ŞİFRELİ · AES-256 · UÇTAN UCA ŞİFRELİ · </textPath></text>
+            <text><textPath href="#c" textLength="272" lengthAdjust="spacing">UÇTAN UCA ŞİFRELİ · AES-256 · UÇTAN UCA ŞİFRELİ · </textPath></text>
           </svg>
           <span data-icon="lock"></span>
         </div>
@@ -125,25 +127,29 @@
           <span class="eyebrow">Paneller</span>
           <h2>Her şeyin kendi yeri var.</h2>
         </div>
-        <p class="muted">Duyurular duyurularda, toplantılar takvimde, bilgiler arşivde. Personeliniz neyi nerede bulacağını bilir; siz de kimin okuduğunu görürsünüz.</p>
+        <p class="muted">Duyurular duyurularda, toplantılar takvimde, bilgiler arşivde, sohbet mesajlarda. Personeliniz neyi nerede bulacağını bilir; siz de kimin okuduğunu ve kimin içeride olduğunu görürsünüz.</p>
       </div>
 
       <div class="showcase reveal">
         <div class="tabs" role="tablist" aria-label="Panel önizlemesi">
-          <button role="tab" aria-selected="true" data-demo="duyuru"><span data-icon="megaphone"></span>Duyurular</button>
-          <button role="tab" aria-selected="false" data-demo="toplanti"><span data-icon="calendar"></span>Toplantılar</button>
-          <button role="tab" aria-selected="false" data-demo="veri"><span data-icon="database"></span>Şirket verileri</button>
+          <button role="tab" aria-selected="true" aria-controls="demo-body" data-demo="duyuru"><span data-icon="megaphone"></span>Duyurular</button>
+          <button role="tab" aria-selected="false" aria-controls="demo-body" data-demo="toplanti"><span data-icon="calendar"></span>Toplantılar</button>
+          <button role="tab" aria-selected="false" aria-controls="demo-body" data-demo="veri"><span data-icon="database"></span>Şirket verileri</button>
+          <button role="tab" aria-selected="false" aria-controls="demo-body" data-demo="mesaj"><span data-icon="chat"></span>Mesajlar</button>
+          <button role="tab" aria-selected="false" aria-controls="demo-body" data-demo="erisim"><span data-icon="shield"></span>Yönetim</button>
         </div>
         <div class="window">
           <div class="window-bar"><i></i><i></i><i></i><span>kale · Claude A.Ş.</span></div>
-          <div class="window-body" id="demo-body"></div>
+          <div class="window-body" id="demo-body" role="tabpanel"></div>
         </div>
       </div>
 
       <div class="mini-features">
         <div class="reveal"><span data-icon="eye"></span><b>Okundu bilgisi</b><p>Her duyurunun kaç kişiye ulaştığını görün.</p></div>
         <div class="reveal"><span data-icon="refresh"></span><b>Kendiliğinden değişen şifre</b><p>Sızan eski şifre kısa sürede işe yaramaz.</p></div>
-        <div class="reveal"><span data-icon="users"></span><b>Tek tıkla kapatma</b><p>Kanaldaki herkesi anında çıkarın.</p></div>
+        <div class="reveal"><span data-icon="alert"></span><b>Şifre sızdı düğmesi</b><p>Tek dokunuşla şifre değişir, herkes çıkar.</p></div>
+        <div class="reveal"><span data-icon="chat"></span><b>Mesajlar ve yanıtlar</b><p>Herkes yazar, herkes yanıtlar; yine şifreli.</p></div>
+        <div class="reveal"><span data-icon="lock"></span><b>Kişiye özel engel</b><p>1 saat, 1 gün, 1 hafta ya da kalıcı.</p></div>
         <div class="reveal"><span data-icon="search"></span><b>Aranabilir arşiv</b><p>Prosedürler ve rehber hep elinizin altında.</p></div>
       </div>
     </div>
@@ -165,10 +171,10 @@
       </div>
       <div class="lens reveal">
         <div class="lens-switch" role="tablist" aria-label="Görünüm">
-          <button role="tab" aria-selected="true" data-lens="staff">Personelin gördüğü</button>
-          <button role="tab" aria-selected="false" data-lens="server">Sunucunun gördüğü</button>
+          <button role="tab" aria-selected="true" aria-controls="lens-card" data-lens="staff">Personelin gördüğü</button>
+          <button role="tab" aria-selected="false" aria-controls="lens-card" data-lens="server">Sunucunun gördüğü</button>
         </div>
-        <article class="lens-card" id="lens-card">
+        <article class="lens-card" id="lens-card" role="tabpanel" aria-live="polite">
           <div class="lens-meta"><span class="tag tag-warn">Önemli</span><span class="subtle mono">09:41</span></div>
           <h3 data-scramble>Yeni izin politikası yürürlükte</h3>
           <p data-scramble>Yıllık izin talepleri artık en az 7 gün önceden yöneticinize iletilmeli. Ayrıntılar Şirket verileri bölümünde.</p>
@@ -235,6 +241,10 @@
           <div class="ans">Her şirketin gizli bir anahtarı var; şifre bu anahtardan ve o anki saatten hesaplanır. 30 ya da 60 dakikayı siz seçersiniz. Şifre değişince içerideki personel dışarı atılmaz; sadece yeni girişler yeni şifreyi ister.</div>
         </details>
         <details>
+          <summary>Şifre yanlış birine giderse ne olur?</summary>
+          <div class="ans">Panelde "Şifre sızdı" düğmesine basın: şifre anında değişir ve sizin dışınızdaki herkes kanaldan çıkar. Belirli bir kişiyi de listeden 1 saat, 1 gün, 1 hafta ya da kalıcı olarak engelleyebilirsiniz. Davet anahtarı olmadan içeriği zaten okuyamaz.</div>
+        </details>
+        <details>
           <summary>Personel yeni telefonundan girerse?</summary>
           <div class="ans">Şirket şifresiyle girebilir, ama içerikleri okuyabilmesi için davet bağlantısını o telefonda bir kez açması gerekir. Böylece şifreyi bir yerden duyan yabancı biri bile içeriği okuyamaz.</div>
         </details>
@@ -273,7 +283,7 @@
     </div>
     <div>
       <h5>Ürün</h5>
-      <ul><li><a href="#paneller">Paneller</a></li><li><a href="#guvenlik">Güvenlik</a></li><li><a href="#fiyat">Fiyat</a></li></ul>
+      <ul><li><a href="#nasil">Nasıl çalışır</a></li><li><a href="#paneller">Paneller</a></li><li><a href="#guvenlik">Güvenlik</a></li><li><a href="#fiyat">Fiyat</a></li><li><a href="#sss">Sorular</a></li></ul>
     </div>
     <div>
       <h5>Hesap</h5>

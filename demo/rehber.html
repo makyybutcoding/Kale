@@ -29,7 +29,7 @@
 
 <div class="wrap">
   <div class="top">
-    <span class="logo"><span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4 21V9l3-2V4h3v2h4V4h3v3l3 2v12h-6v-5a2 2 0 0 0-4 0v5H4Z"/></svg></span>Kale</span>
+    <span class="logo"><span class="logo-mark"><svg viewBox="0 0 100 100" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M28 30 V18 a2 2 0 0 1 2-2 h7 a2 2 0 0 1 2 2 v7 h5.5 v-7 a2 2 0 0 1 2-2 h7 a2 2 0 0 1 2 2 v7 h5.5 v-7 a2 2 0 0 1 2-2 h7 a2 2 0 0 1 2 2 V78 a4 4 0 0 1-4 4 H32 a4 4 0 0 1-4-4 Z M50 41 a9 9 0 0 1 5.66 15.99 L58 72 H42 L44.34 56.99 A9 9 0 0 1 50 41 Z"/></svg></span>Kale</span>
     <span class="tag tag-warn">Test sürümü</span>
   </div>
 
@@ -86,12 +86,19 @@
     <label><input type="checkbox" id="c8"><span>"Şimdi yenile" eski şifreyi geçersiz kılıyor</span></label>
     <label><input type="checkbox" id="c9"><span>Davet bağlantısı olmadan içerikler kilitli kalıyor</span></label>
     <label><input type="checkbox" id="c10"><span>Açık / koyu tema düğmesi çalışıyor</span></label>
+    <label><input type="checkbox" id="c11"><span>Ana yönetici bir personeli "Yönetici yap" ile yükseltebiliyor (DEMO kutusundan oturumlar arasında geçin)</span></label>
+    <label><input type="checkbox" id="c12"><span>Yönetici, listedeki çöp kutusuyla duyuru ve verileri silebiliyor</span></label>
+    <label><input type="checkbox" id="c13"><span>Mesajlar: herkes yazabiliyor, yanıtlayabiliyor; yönetici her mesajı silebiliyor</span></label>
+    <label><input type="checkbox" id="c14"><span>"Şifre sızdı" düğmesi şifreyi değiştirip herkesi çıkarıyor</span></label>
+    <label><input type="checkbox" id="c15"><span>Bir kişi "Engelle" ile 1 saat / 1 gün / 1 hafta / kalıcı engellenebiliyor, engel kaldırılabiliyor</span></label>
+    <label><input type="checkbox" id="c16"><span>Dil seçici (Türkçe, English, Deutsch, Español) tüm sayfaları çeviriyor</span></label>
   </div>
 
   <h2>Bilmeniz gerekenler</h2>
   <div class="notes">
     <div class="alert alert-brand"><div><b>Yönetici ve personel aynı tarayıcıda.</b> Rolleri değiştirmek için panelin sol altındaki çıkış düğmesini kullanın. Personelin şirket şifresi DEMO kutusunda görünür.</div></div>
-    <div class="alert"><div><b>Gerçek sürümde fark ne?</b> Veriler Rust sunucusunda şifreli tutulur, 6 haneli şifreyi C++ motoru üretir. Bu test sürümünde aynı hesaplar tarayıcıda yapılır.</div></div>
+    <div class="alert"><div><b>Gerçek sürümde fark ne?</b> Veriler Rust sunucusu üzerinden Postgres veritabanında (Supabase) şifreli tutulur, 6 haneli şifreyi C++ motoru üretir. Bu test sürümünde aynı hesaplar tarayıcıda yapılır.</div></div>
+    <div class="alert"><div><b>Bir hata ya da öneri mi var?</b> Hangi adımda ne olduğunu ve mümkünse ekran görüntüsünü gönderin.</div></div>
     <div class="alert"><div><b>Baştan başlamak için</b> DEMO kutusundaki <b>Demoyu sıfırla</b> düğmesini kullanın.</div></div>
   </div>
 </div>

@@ -7,6 +7,7 @@
   <meta name="theme-color" content="#eceee8">
   <meta name="robots" content="noindex">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="assets/style.css">
   <link rel="stylesheet" href="assets/panel.css">
   <script type="module" src="assets/panel.js"></script>
@@ -21,7 +22,7 @@
     <a href="./" class="logo"><span class="logo-mark" data-icon="logo"></span>kale</a>
     <div class="company-chip">
       <span class="av" id="company-av">K</span>
-      <div><b id="company-name">…</b><small data-icon="lock">Uçtan uca şifreli</small></div>
+      <div><b id="company-name" translate="no">…</b><small data-icon="lock">Uçtan uca şifreli</small></div>
     </div>
 
     <nav class="nav-group" aria-label="Panel menüsü">
@@ -29,17 +30,18 @@
       <button class="nav-item" data-view="duyuru" data-icon="megaphone">Duyurular<span class="count js-unread" hidden></span></button>
       <button class="nav-item" data-view="toplanti" data-icon="calendar">Toplantılar</button>
       <button class="nav-item" data-view="veri" data-icon="database">Şirket verileri</button>
+      <button class="nav-item" data-view="mesaj" data-icon="chat">Mesajlar<span class="count js-msg-unread" hidden></span></button>
     </nav>
-    <nav class="nav-group owner-only" aria-label="Yönetim menüsü" hidden>
+    <nav class="nav-group manager-only" aria-label="Yönetim menüsü" hidden>
       <div class="nav-label">Yönetim</div>
       <button class="nav-item" data-view="erisim" data-icon="users">Personel ve erişim</button>
-      <button class="nav-item" data-view="ayarlar" data-icon="settings">Ayarlar</button>
+      <button class="nav-item owner-only" data-view="ayarlar" data-icon="settings" hidden>Ayarlar</button>
     </nav>
 
     <div class="side-foot">
       <div class="me">
         <span class="av" id="me-av">?</span>
-        <div><b id="me-name">…</b><small id="me-role"></small></div>
+        <div><b id="me-name" translate="no">…</b><small id="me-role"></small></div>
         <button class="icon-btn" id="logout" aria-label="Çıkış yap" title="Çıkış yap" data-icon="logout"></button>
       </div>
     </div>
@@ -51,7 +53,7 @@
       <button class="icon-btn menu-btn" id="menu-btn" aria-label="Menüyü aç" data-icon="menu"></button>
       <h1 id="view-title">Genel bakış</h1>
       <button class="icon-btn" data-theme-toggle type="button"></button>
-      <button class="btn btn-primary btn-sm owner-only" id="new-btn" hidden><span data-icon="plus"></span><span class="lbl">Yeni oluştur</span></button>
+      <button class="btn btn-primary btn-sm manager-only" id="new-btn" hidden><span data-icon="plus"></span><span class="lbl">Yeni oluştur</span></button>
     </header>
     <div class="content" id="content">
       <div class="grid"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
@@ -62,6 +64,7 @@
     <button data-view="duyuru" data-icon="megaphone">Duyurular<span class="count js-unread" hidden></span></button>
     <button data-view="toplanti" data-icon="calendar">Toplantı</button>
     <button data-view="veri" data-icon="database">Veriler</button>
+    <button data-view="mesaj" data-icon="chat">Mesajlar<span class="count js-msg-unread" hidden></span></button>
     <button id="tab-more" data-icon="menu">Diğer</button>
   </nav>
 </div>
@@ -101,6 +104,24 @@
 </dialog>
 
 <!-- Onay -->
+<dialog class="modal" id="ban">
+  <div class="modal-head"><h3 id="ban-title"></h3></div>
+  <div class="modal-body">
+    <p class="muted" id="ban-text">Kişi hemen kanaldan çıkarılır ve bu adla giriş yapamaz.</p>
+    <div class="segmented ban-durations" role="radiogroup" aria-label="Engel süresi">
+      <button type="button" role="radio" data-dur="3600">1 saat</button>
+      <button type="button" role="radio" data-dur="86400">1 gün</button>
+      <button type="button" role="radio" data-dur="604800">1 hafta</button>
+      <button type="button" role="radio" data-dur="-1">Kalıcı</button>
+    </div>
+    <label class="check ban-rotate"><input type="checkbox" id="ban-rotate" checked> Şirket şifresini de değiştir <span class="subtle">(kişi şifreyi biliyor; başka bir adla geri girmesin)</span></label>
+  </div>
+  <div class="modal-foot">
+    <button class="btn" id="ban-no">Vazgeç</button>
+    <button class="btn btn-danger" id="ban-yes">Engelle</button>
+  </div>
+</dialog>
+
 <dialog class="modal" id="confirm">
   <div class="modal-head"><h3 id="confirm-title"></h3></div>
   <div class="modal-body"><p class="muted" id="confirm-text"></p></div>

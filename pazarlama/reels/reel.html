@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Kale Reels</title>
+<link rel="stylesheet" href="../../web/assets/fonts.css">
+<style>
+  :root {
+    --stone: #eceee8; --paper: #fbfbf8; --ink: #15181d; --ink2: #4a4f57;
+    --cobalt: #2238b8; --teal: #0c8a81; --flap: #1b1f27; --flapink: #f4f1e6; --amber: #f0b23a; --coral: #cf3f2a;
+    --display: "Bricolage Grotesque", sans-serif; --text: "Figtree", sans-serif; --mono: "JetBrains Mono", monospace;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: var(--stone); }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: var(--text); color: var(--ink); }
+  .scene { position: absolute; inset: 0; opacity: 0; }
+  .grain { position: absolute; inset: 0; z-index: 50; pointer-events: none; opacity: .4; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .6 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+  .tile { position: absolute; inset: 0; opacity: .9;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 56 56'><g fill='none' stroke='white' stroke-opacity='.12' stroke-width='1.1'><path d='M28 6l6 16 16 6-16 6-6 16-6-16-16-6 16-6z'/><rect x='18' y='18' width='20' height='20' transform='rotate(45 28 28)'/><circle cx='0' cy='0' r='6'/><circle cx='56' cy='0' r='6'/><circle cx='0' cy='56' r='6'/><circle cx='56' cy='56' r='6'/></g></svg>"); }
+  .eyebrow { font-family: var(--mono); font-weight: 700; font-size: 30px; letter-spacing: 6px; }
+  h1 { font-family: var(--display); font-weight: 800; letter-spacing: -0.045em; line-height: .98; }
+
+  /* Sahne 1: grup kaosu */
+  #s1 { background: var(--stone); }
+  #s1 .q { position: absolute; left: 80px; right: 80px; top: 170px; font-size: 104px; }
+  #s1 .q span { color: var(--coral); }
+  .bubble { position: absolute; max-width: 700px; padding: 28px 34px; border-radius: 34px; background: var(--paper); font-size: 40px; line-height: 1.3;
+    box-shadow: 0 2px 0 rgba(0,0,0,.04), 0 20px 40px -24px rgba(0,0,0,.35); border: 1.5px solid rgba(21,24,29,.08); }
+  .bubble small { display: block; font-size: 26px; font-weight: 700; color: var(--teal); margin-bottom: 6px; }
+  .bubble.r { background: #dfe6ff; }
+  .badge { position: absolute; right: 90px; top: 760px; width: 150px; height: 150px; border-radius: 50%; background: var(--coral); color: #fff;
+    display: grid; place-items: center; font-family: var(--display); font-weight: 800; font-size: 64px; box-shadow: 5px 5px 0 var(--ink); }
+
+  /* Sahne 2: kale */
+  #s2 { background: var(--cobalt); color: #fff; }
+  #s2 .mark { position: absolute; left: 50%; top: 520px; width: 260px; height: 260px; margin-left: -130px; border-radius: 58px; background: #fff;
+    display: grid; place-items: center; box-shadow: 12px 12px 0 #0e1a66; }
+  #s2 .mark svg { width: 200px; height: 200px; }
+  #s2 .word { position: absolute; left: 0; right: 0; top: 830px; text-align: center; font-family: var(--display); font-weight: 800; font-size: 200px; letter-spacing: -0.06em; }
+  #s2 .tag { position: absolute; left: 80px; right: 80px; top: 1180px; text-align: center; font-size: 86px; }
+  #s2 .tag em { font-style: normal; position: relative; color: #b9fff2; white-space: nowrap; }
+  #s2 .tag svg { position: absolute; left: -2%; width: 104%; height: 30px; bottom: -22px; overflow: visible; }
+  #s2 .tag path { fill: none; stroke: #3fc7b8; stroke-width: 9; stroke-linecap: round; stroke-dasharray: 340; }
+  #s2 .eyebrow { position: absolute; left: 0; right: 0; top: 420px; text-align: center; color: #c9d2ff; }
+
+  /* Sahne 3: tabela */
+  #s3 { background: #0e1116; color: var(--flapink); }
+  #s3 .t { position: absolute; left: 80px; right: 80px; top: 200px; font-size: 96px; }
+  #s3 .t span { color: var(--amber); }
+  .board { position: absolute; left: 60px; right: 60px; top: 760px; padding: 46px 40px 40px; border-radius: 26px; background: var(--flap);
+    box-shadow: 0 50px 90px -40px rgba(0,0,0,.9), 0 0 0 2px rgba(255,255,255,.04); }
+  .board .head, .board .foot { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 26px; letter-spacing: 4px; color: rgba(244,241,230,.5); }
+  .board .head .live { color: var(--amber); }
+  .flaps { display: flex; gap: 14px; margin: 40px 0; justify-content: center; }
+  .flap { position: relative; width: 136px; height: 190px; border-radius: 12px; background: linear-gradient(#2a2f39 50%, #1f232a 50%);
+    display: grid; place-items: center; font-family: var(--mono); font-weight: 800; font-size: 132px; color: var(--flapink); overflow: hidden; }
+  .flap::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 4px; margin-top: -2px; background: #0b0d11; }
+  .flap .d { display: block; }
+  .gap { width: 30px; }
+  .bars { display: flex; gap: 6px; flex: 1; margin: 0 20px; align-items: center; }
+  .bars i { flex: 1; height: 14px; border-radius: 2px; background: rgba(244,241,230,.12); }
+  .bars i.on { background: #3fc7b8; }
+  #s3 .cap { position: absolute; left: 80px; right: 80px; top: 1290px; font-size: 54px; line-height: 1.35; color: #c3c6cc; }
+  #s3 .cap b { color: var(--flapink); }
+
+  /* Sahne 4: şifreleme */
+  #s4 { background: var(--stone); }
+  #s4 .t { position: absolute; left: 80px; right: 80px; top: 180px; font-size: 104px; }
+  #s4 .t span { color: var(--cobalt); }
+  .switch { position: absolute; left: 80px; right: 80px; top: 640px; display: grid; grid-template-columns: 1fr 1fr; border: 3px solid var(--ink); border-radius: 22px; overflow: hidden; }
+  .switch div { height: 96px; display: grid; place-items: center; font-size: 36px; font-weight: 700; }
+  .switch .on { background: var(--ink); color: var(--stone); }
+  .card { position: absolute; left: 80px; right: 80px; top: 790px; min-height: 560px; padding: 56px; border-radius: 30px; background: var(--paper);
+    border: 2px solid rgba(21,24,29,.12); box-shadow: 0 50px 90px -50px rgba(0,0,0,.5); }
+  .card.cipher { background: var(--flap); color: #8fe3d6; border-color: transparent; }
+  .card .pill { display: inline-block; padding: 8px 20px; border-radius: 10px; background: rgba(201,138,10,.16); color: #b97a00; font-size: 30px; font-weight: 700; margin-bottom: 34px; }
+  .card.cipher .pill { background: rgba(255,255,255,.07); color: rgba(255,255,255,.35); }
+  .card h2 { font-family: var(--display); font-size: 66px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.08; word-break: break-all; }
+  .card p { font-size: 40px; line-height: 1.45; margin-top: 24px; color: var(--ink2); word-break: break-all; }
+  .card.cipher h2, .card.cipher p { font-family: var(--mono); font-weight: 500; letter-spacing: 0; }
+  .card.cipher h2 { font-size: 50px; } .card.cipher p { color: rgba(143,227,214,.65); font-size: 34px; }
+  #s4 .cap { position: absolute; left: 80px; right: 80px; top: 1440px; font-size: 44px; color: var(--ink2); line-height: 1.4; }
+
+  /* Sahne 5: kapanış */
+  #s5 { background: var(--cobalt); color: #fff; }
+  #s5 .t { position: absolute; left: 80px; right: 80px; top: 220px; font-size: 100px; }
+  .chips { position: absolute; left: 80px; right: 80px; top: 600px; display: grid; gap: 22px; }
+  .chip { display: flex; align-items: center; gap: 26px; padding: 30px 36px; border-radius: 22px; background: rgba(255,255,255,.1); font-size: 48px; font-weight: 700; }
+  .chip i { width: 22px; height: 22px; border-radius: 50%; background: #3fc7b8; flex: none; }
+  .price { position: absolute; left: 80px; right: 80px; top: 1160px; padding: 50px 56px; border-radius: 30px; background: var(--paper); color: var(--ink); box-shadow: 14px 14px 0 #0e1a66; }
+  .price .row { display: flex; align-items: baseline; gap: 18px; }
+  .price b { font-family: var(--display); font-size: 170px; font-weight: 800; letter-spacing: -0.06em; line-height: 1; }
+  .price span { font-size: 48px; color: #6b7079; }
+  .price p { font-size: 42px; color: var(--ink2); margin-top: 16px; }
+  .stamp { position: absolute; right: 50px; top: 40px; padding: 12px 18px; border: 5px solid var(--coral); border-radius: 10px; color: var(--coral);
+    font-family: var(--mono); font-weight: 800; font-size: 30px; letter-spacing: 2px; text-align: center; line-height: 1.2; transform: rotate(9deg); }
+  .end { position: absolute; left: 0; right: 0; top: 1600px; display: flex; justify-content: center; align-items: center; gap: 26px; }
+  .end .m { width: 110px; height: 110px; border-radius: 26px; background: #fff; display: grid; place-items: center; box-shadow: 6px 6px 0 #0e1a66; }
+  .end .m svg { width: 86px; height: 86px; }
+  .domain { position: absolute; left: 0; right: 0; top: 1760px; text-align: center; font-family: var(--mono); font-weight: 700; font-size: 40px; color: #b9fff2; letter-spacing: 1px; }
+  .end p { font-family: var(--display); font-weight: 800; font-size: 110px; letter-spacing: -0.06em; }
+
+  /* geçiş perdesi */
+  #wipe { position: absolute; left: 0; right: 0; height: 1920px; z-index: 40; background: var(--ink); top: 1920px; }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <section class="scene" id="s1">
+    <h1 class="q">Şirket duyuruları hâlâ <span>WhatsApp grubunda</span> mı?</h1>
+    <div class="bubble" id="b1" style="left:70px; top:900px"><small>Mehmet</small>Toplantı kaçtaydı?</div>
+    <div class="bubble r" id="b2" style="right:70px; top:1080px">Duyuruyu gören var mı?</div>
+    <div class="bubble" id="b3" style="left:120px; top:1260px"><small>Zeynep</small>İzin formu nerede?</div>
+    <div class="bubble r" id="b4" style="right:90px; top:1440px">Eski stajyer hâlâ grupta mı?</div>
+    <div class="bubble" id="b5" style="left:70px; top:1620px"><small>Can</small>Dosyayı tekrar atar mısın?</div>
+    <div class="badge" id="badge">99+</div>
+  </section>
+
+  <section class="scene" id="s2">
+    <div class="tile"></div>
+    <p class="eyebrow" id="s2e">TANIŞIN</p>
+    <div class="mark" id="mark"><svg viewBox="0 0 100 100"><path fill="#2238b8" fill-rule="evenodd" d="M28 30 V18 a2 2 0 0 1 2-2 h7 a2 2 0 0 1 2 2 v7 h5.5 v-7 a2 2 0 0 1 2-2 h7 a2 2 0 0 1 2 2 v7 h5.5 v-7 a2 2 0 0 1 2-2 h7 a2 2 0 0 1 2 2 V78 a4 4 0 0 1-4 4 H32 a4 4 0 0 1-4-4 Z M50 41 a9 9 0 0 1 5.66 15.99 L58 72 H42 L44.34 56.99 A9 9 0 0 1 50 41 Z"/></svg></div>
+    <p class="word" id="word">kale</p>
+    <h1 class="tag" id="tag">Şirketin konuşmaları <em>şirkette<svg viewBox="0 0 300 24" preserveAspectRatio="none"><path id="scrib" d="M4 16 C 60 6, 120 4, 180 10 S 270 20, 296 8"/></svg></em> kalsın.</h1>
+  </section>
+
+  <section class="scene" id="s3">
+    <h1 class="t" id="s3t">Personel <span>6 haneli</span> şirket şifresiyle girer.</h1>
+    <div class="board" id="board">
+      <div class="head"><span>CLAUDE A.Ş.</span><span class="live">ŞİRKET ŞİFRESİ</span></div>
+      <div class="flaps" id="flaps"></div>
+      <div class="foot"><span>YENİLENMESİNE</span><span class="bars" id="bars"></span><span id="cd">29:59</span></div>
+    </div>
+    <p class="cap" id="s3c">Şifre <b>her 30 dakikada</b> kendiliğinden değişir. Sızan eski şifre işe yaramaz.</p>
+  </section>
+
+  <section class="scene" id="s4">
+    <h1 class="t" id="s4t">Uçtan uca şifreli. <span>Biz bile okuyamayız.</span></h1>
+    <div class="switch"><div id="sw1" class="on">Personelin gördüğü</div><div id="sw2">Sunucunun gördüğü</div></div>
+    <div class="card" id="card">
+      <span class="pill" id="pill">Önemli duyuru</span>
+      <h2 id="ch">Cuma 14:00 genel toplantı</h2>
+      <p id="cp">Tüm ekip büyük salonda olsun. Çeyrek sonuçlarını konuşacağız.</p>
+    </div>
+    <p class="cap" id="s4c">Her şey senin cihazında kilitlenir. Anahtar sunucuya hiç gitmez.</p>
+  </section>
+
+  <section class="scene" id="s5">
+    <div class="tile"></div>
+    <h1 class="t" id="s5t">Her şeyin kendi yeri var.</h1>
+    <div class="chips">
+      <div class="chip" id="c1"><i></i>Duyurular</div>
+      <div class="chip" id="c2"><i></i>Toplantılar</div>
+      <div class="chip" id="c3"><i></i>Şirket verileri</div>
+    </div>
+    <div class="price" id="price">
+      <span class="stamp">14 GÜN<br>ÜCRETSİZ</span>
+      <div class="row"><b>₺49</b><span>/ ay</span></div>
+      <p>Sınırsız personel. Yıllık ₺399.</p>
+    </div>
+    <p class="domain" id="dom">kaleyonetim.com.tr</p>
+    <div class="end" id="end"><div class="m"><svg viewBox="0 0 100 100"><path fill="#2238b8" fill-rule="evenodd" d="M28 30 V18 a2 2 0 0 1 2-2 h7 a2 2 0 0 1 2 2 v7 h5.5 v-7 a2 2 0 0 1 2-2 h7 a2 2 0 0 1 2 2 v7 h5.5 v-7 a2 2 0 0 1 2-2 h7 a2 2 0 0 1 2 2 V78 a4 4 0 0 1-4 4 H32 a4 4 0 0 1-4-4 Z M50 41 a9 9 0 0 1 5.66 15.99 L58 72 H42 L44.34 56.99 A9 9 0 0 1 50 41 Z"/></svg></div><p>kale</p></div>
+  </section>
+
+  <div id="wipe"></div>
+  <div class="grain"></div>
+</div>
+
+<script>
+  // Her kare, yalnızca zamana (t, saniye) bağlı olarak çizilir: render(t)
+  const $ = (id) => document.getElementById(id);
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const prog = (t, a, b) => clamp((t - a) / (b - a));
+  const easeOut = (x) => 1 - Math.pow(1 - x, 3);
+  const easeInOut = (x) => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  const backOut = (x) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+  const rise = (el, t, a, dur = .55, dist = 60) => { const p = easeOut(prog(t, a, a + dur)); el.style.opacity = p; el.style.transform = `translateY(${(1 - p) * dist}px)`; };
+  const pop = (el, t, a, dur = .5) => { const p = prog(t, a, a + dur); el.style.opacity = clamp(p * 3); el.style.transform = `scale(${0.4 + 0.6 * backOut(p)})`; };
+
+  // Sahne zamanları (saniye)
+  const S = [[0, 3.1], [3.1, 6.1], [6.1, 10.0], [10.0, 13.4], [13.4, 17.0]];
+  const DURATION = 17.0;
+
+  // Tabela kanatları
+  const TARGET = "187018";
+  const flapsEl = $("flaps");
+  const flapDigits = [];
+  for (let i = 0; i < 6; i++) {
+    if (i === 3) { const g = document.createElement("span"); g.className = "gap"; flapsEl.appendChild(g); }
+    const f = document.createElement("div"); f.className = "flap"; f.innerHTML = '<span class="d">0</span>';
+    flapsEl.appendChild(f); flapDigits.push(f.firstChild);
+  }
+  $("bars").innerHTML = "<i></i>".repeat(18);
+  const barEls = [...$("bars").children];
+
+  // Tekrarlanabilir "rastgele" karakterler
+  const CH = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  function noise(n, seed) { let s = seed * 9301 + 49297, out = ""; for (let i = 0; i < n; i++) { s = (s * 9301 + 49297) % 233280; out += CH[Math.floor(s / 233280 * 64)]; } return out; }
+  const plainH = "Cuma 14:00 genel toplantı", plainP = "Tüm ekip büyük salonda olsun. Çeyrek sonuçlarını konuşacağız.";
+  const ciphH = noise(30, 7), ciphP = noise(78, 11);
+
+  function scene(id, t, [a, b], fade = .25) {
+    const el = $(id);
+    const vis = t >= a - fade && t < b + 0.001;
+    el.style.opacity = vis ? (t < a ? prog(t, a - fade, a) : 1) : 0;
+    return vis;
+  }
+
+  function render(t) {
+    // Perde: 1→2 geçişinde mürekkep yukarı süpürür
+    const w = prog(t, 2.75, 3.35);
+    $("wipe").style.top = w <= 0 || w >= 1 ? "1920px" : `${1920 - easeInOut(w) * 3840}px`;
+
+    // --- Sahne 1
+    if (scene("s1", t, S[0], 0)) {
+      rise($("s1").querySelector(".q"), t, 0.05, .6, 80);
+      ["b1", "b2", "b3", "b4", "b5"].forEach((id, i) => pop($(id), t, 0.6 + i * 0.32, .45));
+      const shake = t > 2.3 ? Math.sin(t * 60) * 6 * prog(t, 2.3, 2.6) : 0;
+      ["b1", "b2", "b3", "b4", "b5"].forEach((id, i) => { if (t > 2.3) $(id).style.transform += ` translateX(${shake * (i % 2 ? 1 : -1)}px)`; });
+      pop($("badge"), t, 2.05, .5);
+    }
+    // --- Sahne 2
+    if (scene("s2", t, S[1], 0)) {
+      rise($("s2e"), t, 3.3, .5, 30);
+      pop($("mark"), t, 3.35, .6);
+      rise($("word"), t, 3.7, .6, 70);
+      rise($("tag"), t, 4.25, .6, 60);
+      $("scrib").style.strokeDashoffset = 340 * (1 - easeOut(prog(t, 4.8, 5.5)));
+    }
+    // --- Sahne 3
+    if (scene("s3", t, S[2])) {
+      rise($("s3t"), t, 6.15, .6, 60);
+      rise($("board"), t, 6.5, .7, 90);
+      // Kanatlar 0'dan hedefe sırayla döner
+      for (let i = 0; i < 6; i++) {
+        const target = +TARGET[i];
+        const start = 7.0 + i * 0.12, steps = target + 10; // bir tam tur + hedef
+        const k = Math.floor(clamp((t - start) / 0.075, 0, steps));
+        const d = k % 10;
+        flapDigits[i].textContent = d;
+        const sub = ((t - start) / 0.075) % 1;
+        const spinning = t > start && k < steps;
+        flapDigits[i].style.transform = spinning ? `scaleY(${0.55 + 0.45 * Math.abs(Math.cos(sub * Math.PI))})` : "none";
+      }
+      const left = 30 * 60 - 1 - Math.floor(Math.max(0, t - 7) * 1);
+      $("cd").textContent = `${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
+      const lit = Math.round(18 * clamp(prog(t, 6.6, 7.6)));
+      barEls.forEach((b, i) => b.classList.toggle("on", i < lit));
+      rise($("s3c"), t, 8.3, .6, 50);
+    }
+    // --- Sahne 4
+    if (scene("s4", t, S[3])) {
+      rise($("s4t"), t, 10.05, .6, 60);
+      rise($("card"), t, 10.35, .6, 80);
+      rise($("s4c"), t, 12.55, .45, 40);
+      const cp = prog(t, 11.8, 12.5); // karıştırma ilerlemesi
+      const cipher = t >= 11.8;
+      $("card").classList.toggle("cipher", cipher);
+      $("sw1").className = cipher ? "" : "on"; $("sw2").className = cipher ? "on" : "";
+      $("pill").textContent = cipher ? "x9Fq2" : "Önemli duyuru";
+      const frame = Math.floor(t * 30);
+      const mix = (plain, ciph) => { if (!cipher) return plain; const keep = Math.floor(easeOut(cp) * ciph.length); return ciph.slice(0, keep) + noise(Math.max(0, ciph.length - keep), frame); };
+      $("ch").textContent = mix(plainH, ciphH);
+      $("cp").textContent = mix(plainP, ciphP);
+    }
+    // --- Sahne 5
+    if (scene("s5", t, S[4])) {
+      rise($("s5t"), t, 13.45, .6, 60);
+      ["c1", "c2", "c3"].forEach((id, i) => rise($(id), t, 13.8 + i * .18, .5, 50));
+      rise($("price"), t, 14.6, .7, 90);
+      rise($("end"), t, 15.3, .6, 50);
+      rise($("dom"), t, 15.7, .6, 40);
+    }
+  }
+  window.render = render;
+  window.DURATION = DURATION;
+  render(0);
+</script>
+</body>
+</html>

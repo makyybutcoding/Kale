@@ -1,4 +1,6 @@
 // Kale — ortak yardımcılar: API, ikonlar, bildirimler, tema.
+import { LANG, LOCALE, mountLangSwitcher } from "./i18n.js";
+export { LANG, LOCALE, mountLangSwitcher };
 
 export async function api(path, { method = "GET", body } = {}) {
   const res = await fetch("/api" + path, {
@@ -50,10 +52,17 @@ const P = {
   bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/>',
   doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
   inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6l3.5-7Z"/>',
+  chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
 };
 
+// Kale işareti: mazgallı kule + anahtar deliği (brand/olustur.py ile aynı çizim)
+const LOGO_PATH = "M28 30 V18 a2 2 0 0 1 2-2 h7 a2 2 0 0 1 2 2 v7 h5.5 v-7 a2 2 0 0 1 2-2 h7 a2 2 0 0 1 2 2 v7 h5.5 v-7 a2 2 0 0 1 2-2 h7 a2 2 0 0 1 2 2 V78 a4 4 0 0 1-4 4 H32 a4 4 0 0 1-4-4 Z M50 41 a9 9 0 0 1 5.66 15.99 L58 72 H42 L44.34 56.99 A9 9 0 0 1 50 41 Z";
+
 export function icon(name, cls = "") {
+  if (name === "logo") {
+    return `<svg class="${cls}" viewBox="0 0 100 100" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${LOGO_PATH}"/></svg>`;
+  }
   return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ""}</svg>`;
 }
 
@@ -82,6 +91,7 @@ export function toast(msg, type = "ok") {
   t.className = "toast " + type;
   t.innerHTML = icon(type === "ok" ? "check" : "alert") + `<span>${esc(msg)}</span>`;
   toastBox.appendChild(t);
+  while (toastBox.children.length > 3) toastBox.firstElementChild.remove();
   setTimeout(() => { t.style.opacity = "0"; t.style.transition = "opacity .3s"; }, 3200);
   setTimeout(() => t.remove(), 3600);
 }
@@ -133,7 +143,7 @@ export function setBusy(btn, busy, label) {
   }
 }
 
-const rtf = new Intl.RelativeTimeFormat("tr", { numeric: "auto" });
+const rtf = new Intl.RelativeTimeFormat(LANG, { numeric: "auto" });
 export function timeAgo(unix) {
   const diff = unix - Date.now() / 1000;
   const abs = Math.abs(diff);
@@ -141,7 +151,7 @@ export function timeAgo(unix) {
   if (abs < 3600) return rtf.format(Math.round(diff / 60), "minute");
   if (abs < 86400) return rtf.format(Math.round(diff / 3600), "hour");
   if (abs < 86400 * 7) return rtf.format(Math.round(diff / 86400), "day");
-  return new Date(unix * 1000).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
+  return new Date(unix * 1000).toLocaleDateString(LOCALE, { day: "numeric", month: "long", year: "numeric" });
 }
 
 initTheme();

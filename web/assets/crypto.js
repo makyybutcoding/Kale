@@ -38,7 +38,7 @@ export function cryptoAvailable() {
 }
 
 export function nameKey(name) {
-  return name.trim().split(/\s+/).join(" ").toLowerCase();
+  return name.trim().split(/\s+/).join(" ").replace(/[İIı]/g, "i").toLowerCase();  // I/ı/İ/i aynı harf (sunucudaki name_key ile aynı kural)
 }
 
 async function deriveMaterial(password, salt) {

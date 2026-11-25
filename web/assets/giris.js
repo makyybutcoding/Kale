@@ -1,6 +1,7 @@
-import { api, hydrateIcons, bindThemeButtons, setBusy, icon } from "./common.js";
+import { api, hydrateIcons, bindThemeButtons, setBusy, icon, mountLangSwitcher } from "./common.js";
 import { cryptoAvailable, parseInvite, saveDk, fingerprint, ownerDerive, unwrapDk, b64 } from "./crypto.js";
 
+mountLangSwitcher(document.querySelector(".auth-top"));
 hydrateIcons();
 bindThemeButtons();
 
@@ -97,7 +98,7 @@ $("staff-form").addEventListener("submit", async (e) => {
   setBusy(btn, true, "Doğrulanıyor");
   try {
     await api("/login/staff", { method: "POST", body: { name: company, code, display_name } });
-    remember("kale.lastCompany", company);
+    remember("kale.lastCompany", company.split(/\s+/).join(" "));
     remember("kale.lastName", display_name);
     location.href = "panel.html";
   } catch (err) {

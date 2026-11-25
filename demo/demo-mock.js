@@ -6,9 +6,9 @@
   "use strict";
   const DB_KEY = "kale.demo.db";
   const SID_KEY = "kale.demo.sid";
-  const STAFF_TTL = 12 * 3600, OWNER_TTL = 7 * 24 * 3600, TRIAL = 14 * 86400, GRACE = 90;
+  const STAFF_TTL = 12 * 3600, OWNER_TTL = 7 * 24 * 3600, ADMIN_TTL = 90 * 86400, TRIAL = 14 * 86400, GRACE = 90;
   const now = () => Math.floor(Date.now() / 1000);
-  const nameKey = (s) => String(s || "").trim().split(/\s+/).join(" ").toLowerCase();
+  const nameKey = (s) => String(s || "").trim().split(/\s+/).join(" ").replace(/[İIı]/g, "i").toLowerCase();
   const b64 = (u8) => btoa(String.fromCharCode(...u8));
   const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
@@ -45,7 +45,7 @@
   function session() {
     const t = sid.get();
     const s = t && mem.sessions.find((x) => x.token === t && x.expires_at > now());
-    if (s) s.last_seen = now();
+    if (s) { s.last_seen = now(); if (s.role === "admin") s.expires_at = now() + ADMIN_TTL; }
     return s || null;
   }
   function newSession(co, role, display) {
@@ -59,9 +59,26 @@
   const byName = (n) => mem.companies.find((c) => c.name_key === nameKey(n));
 
   // Kaba kuvvet sınırı (sunucudakiyle aynı mantık)
-  const fails = {};
-  const blocked = (k) => (fails[k] && now() - fails[k][0] < 300 ? fails[k][1] : 0) >= 6;
-  const fail = (k) => { if (!fails[k] || now() - fails[k][0] >= 300) fails[k] = [now(), 0]; fails[k][1]++; };
+  // Kademeli engel (sunucudaki bans.rs ile aynı kurallar): 4 hatalı deneme → 30 dk, 1 sa, 3 sa, 1 gün, 1 hafta, kalıcı
+  const STEPS = [1800, 3600, 3 * 3600, 86400, 7 * 86400], PER_STEP = 4;
+  const durTr = (x) => x >= 86400 ? `${Math.ceil(x / 86400)} gün` : x >= 3600 ? `${Math.ceil(x / 3600)} saat` : `${Math.max(1, Math.ceil(x / 60))} dakika`;
+  const banOf = (k) => (mem.bans = mem.bans || []).find((b) => b.key === k);
+  function banResp(b) {
+    if (!b) return null;
+    if (b.banned_until === -1) return err(429, "Bu hesap kalıcı olarak engellendi. Şirket yöneticinizden engeli kaldırmasını isteyin.");
+    if (b.banned_until > now()) return err(429, `Bu hesap ${durTr(b.banned_until - now())} süreyle engellendi.`);
+    return null;
+  }
+  function badAttempt(k, kind, co, who, msg) {
+    let b = banOf(k);
+    if (!b) { b = { id: mem.seq++, key: k, kind, company_id: co ? co.id : null, who, fails: 0, level: 0, banned_until: 0, last_fail: 0 }; mem.bans.push(b); }
+    if (now() - b.last_fail > 86400) b.fails = 0;
+    b.fails++; b.last_fail = now(); if (co) b.company_id = co.id;
+    if (b.fails >= PER_STEP) { b.level++; b.banned_until = b.level > STEPS.length ? -1 : now() + STEPS[b.level - 1]; b.fails = 0; return banResp(b); }
+    const left = PER_STEP - b.fails;
+    return err(401, msg + (left <= 2 ? ` ${left} deneme hakkınız kaldı; sonra hesabınız geçici olarak engellenir.` : ""));
+  }
+  const goodAttempt = (k) => { const b = banOf(k); if (b) b.fails = 0; };
 
   async function route(method, path, q, body) {
     if (method === "POST" && path === "/companies") {
@@ -80,10 +97,11 @@
       return ok({ kdf_salt: co ? co.kdf_salt : b64(new Uint8Array(16).fill(7)) });
     }
     if (method === "POST" && path === "/login/owner") {
-      const k = "o:" + nameKey(body.name);
-      if (blocked(k)) return err(429, "Çok fazla deneme. Birkaç dakika sonra tekrar deneyin.");
+      const k = "owner:" + nameKey(body.name) + ":-";
+      const blocked = banResp(banOf(k)); if (blocked) return blocked;
       const co = byName(body.name);
-      if (!co || co.auth_key !== body.auth_key) { fail(k); return err(401, "Şirket adı veya yönetici parolası hatalı."); }
+      if (!co || co.auth_key !== body.auth_key) return badAttempt(k, "owner", co, "Ana yönetici", "Şirket adı veya yönetici parolası hatalı.");
+      goodAttempt(k);
       newSession(co, "owner", "Yönetim");
       return ok({ ok: true, company: co.name, wrapped_dk: co.wrapped_dk, wrap_iv: co.wrap_iv });
     }
@@ -92,10 +110,11 @@
       if (display.length < 2) return err(400, "Lütfen adınızı ve soyadınızı girin.");
       const code = String(body.code || "").replace(/\s/g, "");
       if (!/^\d{6}$/.test(code)) return err(400, "Şirket şifresi 6 haneli olmalıdır.");
-      const k = "s:" + nameKey(body.name);
-      if (blocked(k)) return err(429, "Çok fazla hatalı deneme. Birkaç dakika sonra tekrar deneyin.");
+      const k = "staff:" + nameKey(body.name) + ":" + nameKey(display);
+      const blocked = banResp(banOf(k)); if (blocked) return blocked;
       const co = byName(body.name);
-      if (!co || !(await verify(co, Number(code)))) { fail(k); return err(401, "Şirket adı veya şirket şifresi hatalı."); }
+      if (!co || !(await verify(co, Number(code)))) return badAttempt(k, "staff", co, display, "Şirket adı veya şirket şifresi hatalı.");
+      goodAttempt(k);
       newSession(co, "staff", display);
       return ok({ ok: true, company: co.name });
     }
@@ -110,7 +129,11 @@
     if (!s) return err(401, "Oturum bulunamadı veya süresi doldu.");
     const co = company(s.company_id);
     const owner = s.role === "owner";
-    const needOwner = () => err(403, "Bu işlem yalnızca yöneticiye açıktır.");
+    const manager = owner || s.role === "admin";
+    const needOwner = () => err(403, "Bu işlem yalnızca ana yöneticiye açıktır.");
+    const needManager = () => err(403, "Bu işlem yalnızca yöneticilere açıktır.");
+    const pid = (x) => x.token.replace(/[^A-Za-z0-9]/g, "").slice(0, 16);
+    const findSess = (id) => mem.sessions.find((x) => x.company_id === co.id && x.expires_at > now() && pid(x) === id);
 
     if (method === "GET" && path === "/me") {
       const r = { role: s.role, display_name: s.display_name, company: co.name, period: co.period };
@@ -118,23 +141,76 @@
       return ok(r);
     }
     if (method === "GET" && path === "/code") {
-      if (!owner) return needOwner();
+      if (!manager) return needManager();
       return ok({ code: String(await codeFor(co)).padStart(6, "0"), period: co.period, remaining: co.period - (now() % co.period) });
     }
     if (method === "PUT" && path === "/settings") {
-      if (!owner) return needOwner();
+      if (!manager) return needManager();
+      if (body.period && !owner) return err(403, "Yenilenme sıklığını yalnızca ana yönetici değiştirebilir.");
       if (body.period) co.period = body.period;
       if (body.rotate_secret) co.otp_secret = newSecret();
       return ok({ ok: true });
     }
     if (method === "GET" && path === "/sessions") {
-      if (!owner) return needOwner();
-      return ok({ sessions: mem.sessions.filter((x) => x.company_id === co.id && x.role === "staff" && x.expires_at > now())
-        .sort((a, b) => b.last_seen - a.last_seen)
-        .map(({ display_name, created_at, last_seen }) => ({ display_name, created_at, last_seen })) });
+      if (!manager) return needManager();
+      return ok({ sessions: mem.sessions.filter((x) => x.company_id === co.id && x.role !== "owner" && x.expires_at > now())
+        .sort((a, b) => (b.role === "admin") - (a.role === "admin") || b.last_seen - a.last_seen)
+        .map((x) => ({ id: pid(x), display_name: x.display_name, role: x.role, created_at: x.created_at, last_seen: x.last_seen, me: x === s })) });
+    }
+    if (method === "GET" && path === "/bans") {
+      if (!manager) return needManager();
+      return ok({ bans: (mem.bans || []).filter((b) => b.company_id === co.id && (b.banned_until === -1 || b.banned_until > now()))
+        .map((b) => ({ id: b.id, kind: b.kind, who: b.who, level: b.level, permanent: b.banned_until === -1, banned_until: b.banned_until, last_fail: b.last_fail })) });
+    }
+    const bm = path.match(/^\/bans\/(\d+)$/);
+    if (method === "DELETE" && bm) {
+      if (!manager) return needManager();
+      const b = (mem.bans || []).find((x) => x.id === Number(bm[1]) && x.company_id === co.id);
+      if (!b) return err(404, "Engel bulunamadı.");
+      mem.bans = mem.bans.filter((x) => x !== b); return ok({ ok: true });
+    }
+    if (method === "POST" && path === "/sessions/lockdown") {
+      if (!manager) return needManager();
+      co.otp_secret = newSecret();
+      const roles = owner ? ["staff", "admin"] : ["staff"];
+      const before = mem.sessions.length;
+      mem.sessions = mem.sessions.filter((x) => !(x.company_id === co.id && roles.includes(x.role) && x !== s));
+      return ok({ ok: true, revoked: before - mem.sessions.length });
+    }
+    let sm = path.match(/^\/sessions\/([A-Za-z0-9]{16})(\/promote|\/demote|\/ban)?$/);
+    if (sm) {
+      const target = findSess(sm[1]);
+      if (!target) return err(404, "Oturum bulunamadı.");
+      if (method === "POST" && sm[2] === "/promote") {
+        if (!owner) return needOwner();
+        if (target.role === "owner") return err(400, "Bu oturumun yetkisi değiştirilemez.");
+        target.role = "admin"; target.expires_at = now() + ADMIN_TTL; return ok({ ok: true });
+      }
+      if (method === "POST" && sm[2] === "/demote") {
+        if (!owner) return needOwner();
+        if (target.role !== "admin") return err(400, "Bu kişi zaten yönetici değil.");
+        target.role = "staff"; target.expires_at = Math.min(target.expires_at, now() + STAFF_TTL); return ok({ ok: true });
+      }
+      if (method === "POST" && sm[2] === "/ban") {
+        if (!manager) return needManager();
+        if (![3600, 86400, 604800, -1].includes(body.duration)) return err(400, "Geçersiz engel süresi.");
+        if (target.role === "owner" || (target.role === "admin" && !owner)) return err(403, "Yöneticileri yalnızca ana yönetici engelleyebilir.");
+        const who = nameKey(target.display_name), k = "staff:" + co.name_key + ":" + who;
+        let b = banOf(k);
+        if (!b) { b = { id: mem.seq++, key: k, fails: 0, level: 0 }; mem.bans.push(b); }
+        Object.assign(b, { kind: "manual", company_id: co.id, who: target.display_name, fails: 0, banned_until: body.duration === -1 ? -1 : now() + body.duration, last_fail: now() });
+        const before = mem.sessions.length;
+        mem.sessions = mem.sessions.filter((x) => !(x === target || (x.company_id === co.id && x.role === "staff" && nameKey(x.display_name) === who)));
+        return ok({ ok: true, closed: before - mem.sessions.length });
+      }
+      if (method === "DELETE" && !sm[2]) {
+        if (!manager) return needManager();
+        if (target.role === "owner" || (target.role === "admin" && !owner)) return err(403, "Yöneticileri yalnızca ana yönetici çıkarabilir.");
+        mem.sessions = mem.sessions.filter((x) => x !== target); return ok({ ok: true });
+      }
     }
     if (method === "POST" && path === "/sessions/revoke") {
-      if (!owner) return needOwner();
+      if (!manager) return needManager();
       const before = mem.sessions.length;
       mem.sessions = mem.sessions.filter((x) => !(x.company_id === co.id && x.role === "staff"));
       return ok({ ok: true, revoked: before - mem.sessions.length });
@@ -148,14 +224,14 @@
       })) });
     }
     if (method === "POST" && path === "/items") {
-      if (!owner) return needOwner();
+      if (!manager) return needManager();
       const id = mem.seq++;
       mem.items.push({ id, company_id: co.id, kind: body.kind, iv: body.iv, ct: body.ct, author: s.display_name, created_at: now() });
       return ok({ ok: true, id });
     }
     let m = path.match(/^\/items\/(\d+)$/);
     if (method === "DELETE" && m) {
-      if (!owner) return needOwner();
+      if (!manager) return needManager();
       const id = Number(m[1]);
       mem.items = mem.items.filter((i) => !(i.id === id && i.company_id === co.id));
       mem.acks = mem.acks.filter((a) => a.item_id !== id);
@@ -164,8 +240,31 @@
     m = path.match(/^\/items\/(\d+)\/ack$/);
     if (method === "POST" && m) {
       const id = Number(m[1]), reader = nameKey(s.display_name);
-      if (!owner && !mem.acks.some((a) => a.item_id === id && a.reader === reader)) mem.acks.push({ item_id: id, reader });
+      if (!manager && !mem.acks.some((a) => a.item_id === id && a.reader === reader)) mem.acks.push({ item_id: id, reader });
       return ok({ ok: true });
+    }
+    // Mesajlar
+    if (method === "GET" && path === "/messages") {
+      return ok({ messages: (mem.messages || []).filter((x) => x.company_id === co.id).map((x) => ({
+        id: x.id, parent_id: x.parent_id, iv: x.iv, ct: x.ct, author: x.author, author_role: x.author_role, mine: x.author_sess === s.token, created_at: x.created_at })) });
+    }
+    if (method === "POST" && path === "/messages") {
+      mem.messages = mem.messages || [];
+      if (body.parent_id) {
+        const root = mem.messages.find((x) => x.id === body.parent_id && x.company_id === co.id);
+        if (!root) return err(404, "Yanıtlanan mesaj bulunamadı.");
+        if (root.parent_id) return err(400, "Yanıtlar konuşmanın ilk mesajına verilir.");
+      }
+      const id = mem.seq++;
+      mem.messages.push({ id, company_id: co.id, parent_id: body.parent_id || null, iv: body.iv, ct: body.ct, author: s.display_name, author_role: s.role, author_sess: s.token, created_at: now() });
+      return ok({ ok: true, id });
+    }
+    const mm = path.match(/^\/messages\/(\d+)$/);
+    if (method === "DELETE" && mm) {
+      const id = Number(mm[1]); const x = (mem.messages || []).find((y) => y.id === id && y.company_id === co.id);
+      if (!x) return err(404, "Mesaj bulunamadı.");
+      if (x.author_sess !== s.token && !manager) return err(403, "Yalnızca kendi mesajınızı silebilirsiniz.");
+      mem.messages = mem.messages.filter((y) => y.id !== id && y.parent_id !== id); return ok({ ok: true });
     }
     return err(404, "Bulunamadı.");
   }
@@ -218,7 +317,7 @@
     background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-radius:16px;box-shadow:var(--shadow-lg);font-size:13.5px;overflow:hidden}
   .demo-dock header{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--warn-soft);color:var(--warn);font-weight:700;cursor:pointer}
   .demo-dock header span{margin-left:auto;font-weight:500;color:var(--text-3)}
-  .demo-dock .bd{padding:12px;display:grid;gap:10px}
+  .demo-dock .bd{padding:12px;display:grid;gap:10px;max-height:min(60vh,520px);overflow:auto}
   .demo-dock .co{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:var(--bg-2)}
   .demo-dock .co b{font-family:var(--mono);font-size:16px;letter-spacing:.08em}
   .demo-dock button{height:32px;border-radius:9px;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--text);font-weight:600;cursor:pointer;padding:0 10px}
@@ -234,12 +333,16 @@
     const bd = dock.querySelector(".bd");
     const cos = await Promise.all(mem.companies.map(async (co) => [co, String(await codeFor(co)).padStart(6, "0")]));
     const sample = byName(SAMPLE.name);
+    const curSid = sid.get();
+    const sessRows = mem.sessions.filter((x) => x.expires_at > now());
     const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
     bd.innerHTML = `
       <div class="muted">Sunucu yok; her şey bu tarayıcıda çalışır. Personel girişini denemek için şirketin güncel şifresi:</div>
       ${cos.length ? cos.map(([co, code]) => `<div class="co"><span>${esc(co.name)}</span><b>${code}</b><button data-fill="${esc(co.name)}" data-code="${code}">Doldur</button></div>`).join("")
         : `<div class="muted">Henüz şirket yok.</div>`}
-      ${sample ? `<div class="muted">Örnek yönetici: <b>${SAMPLE.name}</b> / <b>${SAMPLE.password}</b></div>` : ""}
+      ${sample ? `<div class="muted">Örnek ana yönetici: <b>${SAMPLE.name}</b> / <b>${SAMPLE.password}</b></div>` : ""}
+      ${sessRows.length > 1 ? `<div class="muted">Bu tarayıcıdaki oturumlar (yönetici yapmayı denemek için aralarında geçin):</div>
+        ${sessRows.map((x) => `<div class="co"><span>${esc(x.display_name)} · <small>${({ owner: "Ana yönetici", admin: "Yönetici", staff: "Personel" })[x.role]}</small></span>${x.token === curSid ? "<b>şu an</b>" : `<button data-switch="${esc(x.token)}">Geç</button>`}</div>`).join("")}` : ""}
       <div class="row">
         ${sample ? "" : `<button data-act="seed">Örnek şirketi kur</button>`}
         <button data-act="reset">Demoyu sıfırla</button>
@@ -251,7 +354,9 @@
     const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
     const dock = document.createElement("aside");
     dock.className = "demo-dock";
-    let min = innerWidth < 900; try { const v = localStorage.getItem("kale.demo.min"); if (v !== null) min = v === "1"; } catch { /* yok */ }
+    // Giriş ekranında açık başlar; diğer sayfalarda içeriğin üstünü kapatmasın diye küçük başlar
+    let min = innerWidth < 900 || !/giris\.html$/.test(location.pathname);
+    if (/giris\.html$/.test(location.pathname)) { try { const v = localStorage.getItem("kale.demo.min"); if (v !== null) min = v === "1"; } catch { /* yok */ } }
     if (min) dock.classList.add("min");
     dock.innerHTML = `<header>DEMO · Test yardımcısı<span>gizle / göster</span></header><div class="bd"></div>`;
     document.body.appendChild(dock);
@@ -262,6 +367,11 @@
     dock.addEventListener("click", async (e) => {
       const b = e.target.closest("button");
       if (!b) return;
+      if (b.dataset.switch) {
+        sid.set(b.dataset.switch);
+        location.href = "panel.html";
+        return;
+      }
       if (b.dataset.fill) {
         const company = document.getElementById("s-company");
         if (!company) { location.href = "giris.html"; return; }
