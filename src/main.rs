@@ -10,6 +10,13 @@ use tower_http::{services::ServeDir, set_header::SetResponseHeaderLayer};
 
 #[tokio::main]
 async fn main() {
+    // `kale test-parolasi`: standart girdiden okunan parolanın özetini yazar (test kapısı için)
+    if std::env::args().nth(1).as_deref() == Some("test-parolasi") {
+        let mut p = String::new();
+        std::io::stdin().read_line(&mut p).expect("parola okunamadı");
+        println!("{}", kale::argon_hash_sync(p.trim()));
+        return;
+    }
     let web_dir = std::env::var("KALE_WEB").unwrap_or_else(|_| "web".into());
     let port: u16 = std::env::var("PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(8080);
 

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Test kapısı — Kale</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#2238b8">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="preload" href="assets/fonts/bricolage-grotesque-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/kilit.css">
+  <script type="module" src="assets/kilit.js"></script>
+</head>
+<body class="gate-page">
+<div class="gate tile-bg">
+  <div class="gate-top">
+    <span class="logo gate-logo"><span class="logo-mark" data-icon="logo"></span>kale</span>
+    <div class="gate-tools"><button class="icon-btn" data-theme-toggle type="button"></button></div>
+  </div>
+
+  <main class="gate-main">
+    <section class="gate-card" id="card" aria-labelledby="gate-title">
+      <div class="gate-seal" aria-hidden="true">
+        <svg viewBox="0 0 120 120"><defs><path id="gc" d="M60 60 m-46 0 a46 46 0 1 1 92 0 a46 46 0 1 1 -92 0"/></defs>
+          <text><textPath href="#gc" textLength="285" lengthAdjust="spacing">YALNIZCA DAVETLİLER · TEST SÜRÜMÜ · </textPath></text>
+        </svg>
+        <span class="gate-keyhole"><svg viewBox="0 0 100 100"><path fill="currentColor" fill-rule="evenodd" d="M28 30 V18 a2 2 0 0 1 2-2 h7 a2 2 0 0 1 2 2 v7 h5.5 v-7 a2 2 0 0 1 2-2 h7 a2 2 0 0 1 2 2 v7 h5.5 v-7 a2 2 0 0 1 2-2 h7 a2 2 0 0 1 2 2 V78 a4 4 0 0 1-4 4 H32 a4 4 0 0 1-4-4 Z M50 41 a9 9 0 0 1 5.66 15.99 L58 72 H42 L44.34 56.99 A9 9 0 0 1 50 41 Z"/></svg></span>
+      </div>
+
+      <span class="gate-badge"><i></i>TEST SÜRÜMÜ</span>
+      <h1 id="gate-title">Kale test kapısı</h1>
+      <p class="gate-lead">Kale şu an kapalı test aşamasında. Size verilen test parolasıyla içeri girin.</p>
+
+      <form id="form" novalidate>
+        <div class="field">
+          <label for="pw">Test parolası</label>
+          <div class="input-wrap">
+            <input class="input gate-input" id="pw" type="password" autocomplete="current-password" spellcheck="false" autocapitalize="off" placeholder="Kale-xxxx-xxxx-xxxx-xxxx" required>
+            <button class="icon-btn" type="button" id="pw-toggle" aria-label="Parolayı göster" data-icon="eye"></button>
+          </div>
+        </div>
+        <p class="gate-error" id="err" role="alert" hidden></p>
+        <button class="btn btn-primary btn-lg btn-block" id="go" type="submit"><span data-icon="key"></span>Kapıyı aç</button>
+      </form>
+
+      <ul class="gate-facts">
+        <li data-icon="lock">Giriş bu cihazda 30 gün hatırlanır.</li>
+        <li data-icon="shield">Test bitince herkese açılacak.</li>
+      </ul>
+    </section>
+  </main>
+
+  <p class="gate-foot">Şirket içi, uçtan uca şifreli iletişim · Yalnızca davetli test kullanıcıları içindir</p>
+</div>
+</body>
+</html>

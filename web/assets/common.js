@@ -12,6 +12,10 @@ export async function api(path, { method = "GET", body } = {}) {
   let data = {};
   try { data = await res.json(); } catch { /* boş yanıt */ }
   if (!res.ok) {
+    if (data.test_kapisi) { // test parolası girilmemiş ya da süresi dolmuş
+      document.cookie = "kale_test_ok=; Path=/; Max-Age=0";
+      location.replace(new URL("kilit.html?r=" + encodeURIComponent(location.pathname + location.search + location.hash), location.href).href);
+    }
     const err = new Error(data.error || "Bir şeyler ters gitti. Lütfen tekrar deneyin.");
     err.status = res.status;
     throw err;
