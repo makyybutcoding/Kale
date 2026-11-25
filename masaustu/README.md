@@ -14,11 +14,9 @@ Windows kurulum dosyası GitHub'ın Windows makinesinde derlenir (`.github/workf
 `masaustu/` altında bir değişiklik gönderilince kendiliğinden ya da GitHub → **Actions** →
 "Masaüstü (Windows kurulum dosyası)" → **Run workflow** ile (isterseniz farklı bir Kale adresiyle).
 
-Bitince siteye koymak için (gh CLI ile):
-```bash
-masaustu/yayinla.sh          # son başarılı derlemeyi indirir → web/indir/KaleSetup.exe + surum.json
-git add web/indir && git commit -m "Masaüstü: yeni sürüm" && git push
-```
+Derleme bitince iş akışı dosyayı kendisi siteye koyar: `web/indir/KaleSetup.exe` ve `web/indir/surum.json`
+aynı dala kaydedilir, Vercel yayınlar. (Elle almak isterseniz: `masaustu/yayinla.sh`.)
+
 Site `indir.html` sayfasında sürümü, boyutu ve SHA-256 özetini `web/indir/surum.json`'dan gösterir;
 dosya yoksa düğme "Yakında" yazar.
 
