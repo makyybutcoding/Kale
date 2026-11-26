@@ -2,6 +2,9 @@
 # Elle başlatmak: GitHub → Actions → "Masaüstü (Windows kurulum dosyası)" → Run workflow.
 # Çıktı: web/indir/KaleSetup.exe + surum.json aynı dala kaydedilir (site indirme sayfası bunları sunar);
 # ayrıca çalıştırmanın "Artifacts" bölümünde KaleSetup.
+# Otomatik güncelleme: depo ayarlarında TAURI_SIGNING_PRIVATE_KEY gizli değeri varsa kurulum dosyası
+# imzalanır ve web/indir/latest.json yazılır; kurulu uygulamalar açılışta buna bakıp kendini günceller.
+# Gizli değer yoksa derleme yine çalışır, yalnızca güncelleme dosyası yazılmaz.
 name: Masaüstü (Windows kurulum dosyası)
 
 on:
@@ -43,10 +46,31 @@ jobs:
 
       - run: npm ci
 
-      - name: Derle (NSIS, LZMA sıkıştırmalı kurulum)
+      - name: Sürüm numaraları tutarlı mı
+        shell: pwsh
+        run: |
+          $c = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $p = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $j = [regex]::Match((Get-Content dist/acilis.js -Raw), 'var SURUM = "([^"]+)"').Groups[1].Value
+          $r = [regex]::Match((Get-Content src-tauri/Cargo.toml -Raw), '(?m)^version = "([^"]+)"').Groups[1].Value
+          "tauri.conf=$c package=$p acilis.js=$j Cargo=$r"
+          if ($c -ne $p -or $c -ne $j -or $c -ne $r) { Write-Error "Sürüm numaraları farklı"; exit 1 }
+
+      - name: Derle (NSIS, LZMA sıkıştırmalı kurulum, imzalı güncelleme)
+        shell: pwsh
         env:
           KALE_URL: ${{ github.event.inputs.kale_url || 'https://kale-wine.vercel.app' }}
-        run: npx tauri build
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if ($env:TAURI_SIGNING_PRIVATE_KEY) {
+            npx tauri build
+          } else {
+            "::warning::TAURI_SIGNING_PRIVATE_KEY gizli değeri yok: otomatik güncelleme dosyası yazılmayacak"
+            '{"bundle":{"createUpdaterArtifacts":false}}' | Set-Content imzasiz.json -Encoding utf8NoBOM
+            npx tauri build --config imzasiz.json
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: KaleSetup.exe adını ver
         shell: pwsh
@@ -80,6 +104,24 @@ jobs:
             tarih    = (Get-Date -Format "yyyy-MM-dd")
           } | ConvertTo-Json | Set-Content web/indir/surum.json -Encoding utf8NoBOM
           Get-Content web/indir/surum.json
+          # Otomatik güncelleme bildirimi (yalnızca imzalı derlemede)
+          $sig = Get-ChildItem masaustu/src-tauri/target/release/bundle/nsis/*-setup.exe.sig -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($sig) {
+            $kale = "${{ github.event.inputs.kale_url || 'https://kale-wine.vercel.app' }}"
+            [ordered]@{
+              version   = $surum
+              notes     = "Kale $surum"
+              pub_date  = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+              platforms = [ordered]@{
+                "windows-x86_64" = [ordered]@{
+                  signature = (Get-Content $sig.FullName -Raw).Trim()
+                  url       = "$kale/indir/KaleSetup.exe"
+                }
+              }
+            } | ConvertTo-Json -Depth 5 | Set-Content web/indir/latest.json -Encoding utf8NoBOM
+            Get-Content web/indir/latest.json
+            git add web/indir/latest.json
+          }
           git config user.name "kale-masaustu-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add web/indir/KaleSetup.exe web/indir/surum.json

@@ -344,3 +344,10 @@ dialog.modal[open] { animation: modal-in .28s cubic-bezier(.2,.9,.3,1.1); }
 
 /* Masaüstü uygulamasının içindeyken yalnızca web için olan öğeler (ör. "İndir") gizlenir */
 .uygulama [data-yalniz-web] { display: none !important; }
+/* Eski (0.1.x, otomatik güncellemesiz) masaüstü uygulamasına bir kez yeniden kurma uyarısı */
+.eski-surum { position: relative; z-index: 60; display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: 8px 14px; padding: 10px 16px; background: var(--brand); color: var(--brand-ink); font-size: 14px; line-height: 1.4; }
+.eski-surum a { color: var(--brand); background: var(--brand-ink); font-weight: 700; padding: 5px 12px; border-radius: 8px;
+  text-decoration: none; box-shadow: 2px 2px 0 var(--ink); }
+.eski-surum button { font: inherit; color: inherit; background: none; border: 1px solid currentColor; border-radius: 8px;
+  padding: 4px 10px; cursor: pointer; opacity: .85; }

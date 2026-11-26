@@ -21,7 +21,7 @@ MOD=vercel testler/hepsi.sh /tmp/k                                             #
 | `diller.js` | 24 | EN/DE/ES sunucu hataları çevriliyor, hiçbir sayfa taşmıyor |
 | `mesajlar.js` | 18 | yazma, yanıtlama, rozet, canlı yenileme, silme yetkileri, şifreleme, sel koruması |
 | `kapi.js` | 16 | test kapısı: parolasız sayfa ve API kapalı, işaret çerezi hilesi işe yaramaz, davet bağlantısına (#) geri dönüş, yavaşlatma |
-| `uygulama.js` | 4 | masaüstü uygulamasında "İndir" bağlantıları gizli, tarayıcıda görünür |
+| `uygulama.js` | 6 | masaüstü uygulamasında (eski 0.1.0 dahil) "İndir" bağlantıları gizli, tarayıcıda görünür |
 | `sizinti.js` | 24 | kod değişince kimse atılmaz, şifre sızdı düğmesi, kişiye özel engel, yetki sınırları |
 
 `MOD=vercel`, `testler/vercel-taklit.js` ile Vercel'in yönlendirmesini ve başlıklarını yerelde taklit eder;

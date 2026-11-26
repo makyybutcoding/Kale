@@ -1,0 +1,11 @@
+{
+  "version": "0.2.0",
+  "notes": "Kale 0.2.0",
+  "pub_date": "2026-11-26T14:03:08Z",
+  "platforms": {
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSaGZTZzVwUTdZNFJQb2VFanRkYUsrTGs3YzdoajNjeklzMkt2YWMzMHhiNkUwa2dGdmJ1VkRNWERPaXBsa2t6QXNham5NSk5TQjhFTlE1Q0hjdWxoNmlOdGlod1JzL1FBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1NzAxNzg1CWZpbGU6S2FsZV8wLjIuMF94NjQtc2V0dXAuZXhlCXZlcnNpb246MC4yLjAKWXd3aEtBWGt5VGdtVkhMNnozNUZQV3lrYzRGbmo1WlNpWHZmOXlIU1NYQ1dyU2llRDJ3NlJVRlhRdGcwMDVpcjE0T3hBcG1kM0JzOUU5emhhbk1JRHc9PQo=",
+      "url": "https://kale-wine.vercel.app/indir/KaleSetup.exe"
+    }
+  }
+}

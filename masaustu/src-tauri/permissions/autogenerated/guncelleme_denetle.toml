@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-guncelleme-denetle"
+description = "Enables the guncelleme_denetle command without any pre-configured scope."
+commands.allow = ["guncelleme_denetle"]
+
+[[permission]]
+identifier = "deny-guncelleme-denetle"
+description = "Denies the guncelleme_denetle command without any pre-configured scope."
+commands.deny = ["guncelleme_denetle"]
