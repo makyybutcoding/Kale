@@ -1,6 +1,6 @@
 [package]
 name = "kale-masaustu"
-version = "0.1.0"
+version = "0.1.1"
 description = "Kale masaüstü uygulaması"
 edition = "2021"
 publish = false

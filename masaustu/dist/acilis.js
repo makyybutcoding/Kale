@@ -16,7 +16,7 @@
     var bitti = false;
     var zaman = setTimeout(function () { if (!bitti) { bitti = true; hata(); } }, 10000);
     fetch(hedef + "/favicon.svg?" + Date.now(), { mode: "no-cors", cache: "no-store" })
-      .then(function () { if (bitti) return; bitti = true; clearTimeout(zaman); location.replace(hedef + "/"); })
+      .then(function () { if (bitti) return; bitti = true; clearTimeout(zaman); location.replace(hedef + "/?uygulama=1"); })
       .catch(function () { if (bitti) return; bitti = true; clearTimeout(zaman); hata(); });
   }
   function hata() { $("durum").hidden = true; $("hata").hidden = false; $("tekrar").focus(); }

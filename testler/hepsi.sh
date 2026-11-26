@@ -31,6 +31,9 @@ serve t_roller 8080; serve t_engel 8093; serve t_kart 8094; serve t_dil 8095; se
 fresh t_kapi
 KALE_TEST_GATE=1 KALE_TEST_PASSWORD_HASH="$(echo 'Deneme-Kapi-Parolasi-42' | ./target/debug/kale test-parolasi)" \
   DATABASE_URL="$PGURL/t_kapi" PORT=8098 ./target/debug/kale >"$OUT/t_kapi.log" 2>&1 & pids+=($!)
+fresh t_uygulama
+KALE_TEST_GATE=1 KALE_TEST_PASSWORD_HASH="$(echo 'Deneme-Kapi-Parolasi-42' | ./target/debug/kale test-parolasi)" \
+  DATABASE_URL="$PGURL/t_uygulama" PORT=8099 ./target/debug/kale >"$OUT/t_uygulama.log" 2>&1 & pids+=($!)
 sleep 2
 fail=0
 run() { # run <test> <db>
@@ -41,6 +44,6 @@ run() { # run <test> <db>
 }
 echo "== Uçtan uca"
 run roller t_roller; run engel t_engel; run duzeltmeler t_engel; run kart-ve-arama t_kart
-run diller t_dil; run mesajlar t_mesaj; run sizinti t_sizinti; run kapi t_kapi
+run diller t_dil; run mesajlar t_mesaj; run sizinti t_sizinti; run kapi t_kapi; run uygulama t_uygulama
 echo "Ekran görüntüleri: $OUT/shots"
 exit $fail
