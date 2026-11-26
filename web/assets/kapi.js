@@ -1,10 +1,15 @@
 // Test kapısı: parola girilmemişse sayfa açılmadan kapı sayfasına (kilit.html) geçilir.
 // Bu yalnızca yönlendirmedir; asıl denetim sunucudadır (parolasız hiçbir API isteği kabul edilmez).
 (function () {
-  // Masaüstü uygulaması siteyi "?uygulama=1" ile açar; bu, uygulamanın kendi hafızasına yazılır
-  // (tarayıcılar etkilenmez) ve uygulamadayken "İndir" bağlantıları gizlenir.
+  // Masaüstü uygulamasını tanı: yeni sürümler siteyi "?uygulama=1" ile açar; eski sürümler (0.1.0)
+  // açılış ekranından geldiği için tarayıcı kaynağı "http://tauri.localhost" (Windows) ya da
+  // "tauri://localhost" olarak bildirir. Bu, uygulamanın kendi hafızasına yazılır (tarayıcılar
+  // etkilenmez) ve uygulamadayken "İndir" bağlantıları gizlenir.
   try {
-    if (/[?&]uygulama=1(&|$)/.test(location.search)) localStorage.setItem("kale.uygulama", "1");
+    var ref = document.referrer || "";
+    if (/[?&]uygulama=1(&|$)/.test(location.search) || /^(https?:\/\/tauri\.localhost|tauri:\/\/localhost)(\/|$)/.test(ref)) {
+      localStorage.setItem("kale.uygulama", "1");
+    }
     if (localStorage.getItem("kale.uygulama") === "1") document.documentElement.classList.add("uygulama");
   } catch (e) { /* depolama kapalı */ }
   if (/(^|;\s*)kale_test_ok=1(;|$)/.test(document.cookie)) return;

@@ -14,6 +14,18 @@ const gorunen = (p) => p.evaluate(() => [...document.querySelectorAll('a[href="i
   ok(await gorunen(p) === 0, 'uygulamada işaretsiz açılışta da gizli (hatırlandı)');
   await p.setViewportSize({ width: 390, height: 800 }); await p.click('#nav-menu-btn'); await p.waitForTimeout(400);
   ok(await gorunen(p) === 0, 'telefon menüsünde de gizli');
+  // Eski uygulama (0.1.0): işaret yok ama Windows'ta tarayıcı kaynağı "http://tauri.localhost" bildirir
+  const eski = await b.newContext({ locale: 'tr-TR', viewport: { width: 1280, height: 820 } });
+  const e = await eski.newPage(); e.on('pageerror', (x) => errs.push(String(x)));
+  await e.goto(U + '/', { referer: 'http://tauri.localhost/' }); await e.waitForURL('**/kilit.html**');
+  await e.fill('#pw', 'Deneme-Kapi-Parolasi-42'); await e.click('#go'); await e.waitForURL(U + '/'); await e.waitForTimeout(800);
+  ok(await gorunen(e) === 0, 'eski uygulama (0.1.0, kaynak tauri.localhost): İndir bağlantıları gizli');
+  // Kaynağı başka bir site olan normal ziyaret uygulama sayılmaz
+  const baska = await b.newContext({ locale: 'tr-TR', viewport: { width: 1280, height: 820 } });
+  await baska.addCookies([{ name: 'kale_test_ok', value: '1', url: U }]);
+  const bs = await baska.newPage();
+  await bs.goto(U + '/', { referer: 'https://tauri.localhost.ornek.com/' }); await bs.waitForTimeout(600);
+  ok(await bs.evaluate(() => !document.documentElement.classList.contains('uygulama')), 'benzer adlı başka bir siteden gelen ziyaret uygulama sayılmıyor');
   // Normal tarayıcı
   const web = await b.newContext({ locale: 'tr-TR', viewport: { width: 1280, height: 820 } });
   const w = await web.newPage(); w.on('pageerror', (e) => errs.push(String(e)));
