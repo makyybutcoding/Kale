@@ -341,3 +341,6 @@ dialog.modal[open] { animation: modal-in .28s cubic-bezier(.2,.9,.3,1.1); }
 @media (max-width: 900px) { .lang-switch select { height: 44px; } }
 .auth-top > div, .auth-top { gap: 8px; }
 .auth-top .lang-switch { margin-left: auto; }
+
+/* Masaüstü uygulamasının içindeyken yalnızca web için olan öğeler (ör. "İndir") gizlenir */
+.uygulama [data-yalniz-web] { display: none !important; }
