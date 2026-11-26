@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-guncelle"
+description = "Enables the guncelle command without any pre-configured scope."
+commands.allow = ["guncelle"]
+
+[[permission]]
+identifier = "deny-guncelle"
+description = "Denies the guncelle command without any pre-configured scope."
+commands.deny = ["guncelle"]

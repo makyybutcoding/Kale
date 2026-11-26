@@ -711,6 +711,8 @@ ROWS = [
     ("Kurulum dosyası hazırlanıyor.", "The installer is being prepared.", "Das Installationsprogramm wird vorbereitet.", "El instalador se está preparando."),
     ("İndir", "Download", "Download", "Descargar"),
     ("Windows uygulaması", "Windows app", "Windows-App", "App para Windows"),
+    ("Kale uygulamasının yeni sürümü kendini otomatik güncelliyor. Bir kez yeniden kurmanız yeterli.", "The new version of the Kale app updates itself automatically. Just reinstall it once.", "Die neue Version der Kale-App aktualisiert sich automatisch. Installieren Sie sie einfach einmal neu.", "La nueva versión de la app de Kale se actualiza sola. Basta con reinstalarla una vez."),
+    ("Yeni sürümü indir", "Download the new version", "Neue Version herunterladen", "Descargar la nueva versión"),
 ]
 
 

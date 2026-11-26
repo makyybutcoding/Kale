@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Kale",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "identifier": "tr.kaleyonetim.masaustu",
   "build": {
     "frontendDist": "../dist"
@@ -14,7 +14,9 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
+    "targets": [
+      "nsis"
+    ],
     "publisher": "Kale",
     "copyright": "© 2026 Kale. Tüm hakları saklıdır.",
     "category": "Business",
@@ -27,14 +29,32 @@
       "icons/icon.ico"
     ],
     "windows": {
-      "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
       "nsis": {
         "compression": "lzma",
         "installMode": "currentUser",
-        "languages": ["Turkish", "English"],
+        "languages": [
+          "Turkish",
+          "English"
+        ],
         "displayLanguageSelector": false,
         "installerIcon": "icons/icon.ico",
         "startMenuFolder": "Kale"
+      }
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEUxRDgwRUE1MzkyODdENjEKUldSaGZTZzVwUTdZNFFGK041K3JwNVpqck16dERsdlhIbmlod3R6cHBQTzBiOU5kT0s2SlpzL1oK",
+      "endpoints": [
+        "https://kale-wine.vercel.app/indir/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
       }
     }
   }
