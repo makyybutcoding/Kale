@@ -23,6 +23,7 @@ const setMenu = (open) => {
   nav.classList.toggle("menu-open", open);
   menuBtn.setAttribute("aria-expanded", String(open));
   menuBtn.setAttribute("aria-label", open ? "Menüyü kapat" : "Menüyü aç");
+  menuBtn.innerHTML = icon(open ? "x" : "menu");
 };
 menuBtn.addEventListener("click", () => setMenu(!nav.classList.contains("menu-open")));
 document.querySelectorAll("#nav-links a").forEach((a) => a.addEventListener("click", () => setMenu(false)));

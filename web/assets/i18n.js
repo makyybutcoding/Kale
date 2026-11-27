@@ -177,7 +177,11 @@ export function mountLangSwitcher(host) {
   const wrap = document.createElement("label");
   wrap.className = "lang-switch";
   wrap.setAttribute("translate", "no");
-  wrap.innerHTML = `<span class="sr-only">Dil / Language</span><select aria-label="Dil / Language">${LANGS.map((l) => `<option value="${l.code}"${l.code === LANG ? " selected" : ""}>${l.name}</option>`).join("")}</select>`;
+  // Görünen yüz: küre + dil kodu (dar ekranlarda da sığar). Asıl seçim, üstüne serilmiş görünmez
+  // yerel <select> ile yapılır: açılan listede dillerin tam adları, klavye ve ekran okuyucu desteği.
+  const globe = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>';
+  const chev = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 10 5 5 5-5"/></svg>';
+  wrap.innerHTML = `<span class="sr-only">Dil / Language</span><span class="lang-face" aria-hidden="true">${globe}<b>${LANG.toUpperCase()}</b>${chev}</span><select aria-label="Dil / Language">${LANGS.map((l) => `<option value="${l.code}"${l.code === LANG ? " selected" : ""}>${l.name}</option>`).join("")}</select>`;
   wrap.querySelector("select").addEventListener("change", (e) => setLang(e.target.value));
   const theme = host.querySelector("[data-theme-toggle]");
   if (theme) theme.before(wrap); else host.prepend(wrap);

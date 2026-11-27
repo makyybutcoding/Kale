@@ -121,20 +121,30 @@ export function toggleTheme() {
   const cur = document.documentElement.dataset.theme ||
     (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
   const next = cur === "light" ? "dark" : "light";
-  document.documentElement.dataset.theme = next;
+  // Renkler bir anlığına yumuşak geçsin (hareket azaltma tercihine style.css uyar)
+  const root = document.documentElement;
+  root.classList.add("tema-gecis");
+  clearTimeout(toggleTheme.t);
+  toggleTheme.t = setTimeout(() => root.classList.remove("tema-gecis"), 450);
+  root.dataset.theme = next;
   try { localStorage.setItem("kale.theme", next); } catch { /* yok */ }
   return next;
 }
-export function bindThemeButtons() {
+function paintThemeButtons() {
+  const light = (document.documentElement.dataset.theme ||
+    (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")) === "light";
   document.querySelectorAll("[data-theme-toggle]").forEach((b) => {
-    const paint = () => {
-      const light = (document.documentElement.dataset.theme ||
-        (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")) === "light";
-      b.innerHTML = icon(light ? "moon" : "sun");
-      b.setAttribute("aria-label", light ? "Koyu temaya geç" : "Açık temaya geç");
-    };
-    paint();
-    b.addEventListener("click", () => { toggleTheme(); paint(); });
+    b.innerHTML = icon(light ? "moon" : "sun");
+    b.setAttribute("aria-label", light ? "Koyu temaya geç" : "Açık temaya geç");
+    b.title = light ? "Koyu tema" : "Açık tema";
+  });
+}
+export function bindThemeButtons() {
+  paintThemeButtons();
+  document.querySelectorAll("[data-theme-toggle]").forEach((b) => {
+    if (b.dataset.bound) return;
+    b.dataset.bound = "1";
+    b.addEventListener("click", () => { toggleTheme(); paintThemeButtons(); });
   });
 }
 
