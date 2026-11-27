@@ -19,9 +19,12 @@
     zemin();
     isikBagla();
     if (!azHareket) {
+      perde();
+      paketler();
       document.querySelectorAll(".hero, .auth-side, .gate, .cta").forEach(parcaciklar);
-      if (inceImlec) imlecIsigi();
+      if (inceImlec) { imlecIsigi(); imlecHalkasi(); miknatis(); egim(); }
       ilerlemeCubugu();
+      derinlik();
     }
     belirme();
     dalga();
@@ -230,7 +233,99 @@
       if (!v) return;
       var etkin = document.querySelector("[data-view][aria-current='page']");
       var simdi = etkin ? etkin.dataset.view : "";
-      if (simdi !== son) { v.classList.add("ilk"); son = simdi; }
+      if (simdi !== son) {
+        v.classList.add("ilk"); son = simdi;
+        if (!azHareket) v.querySelectorAll(".stat b").forEach(say);
+      }
     }).observe(icerik, { childList: true });
+  }
+
+  // ---- İlk girişte açılış perdesi (oturum başına bir kez, yalnızca tanıtım sayfasında) ----
+  function perde() {
+    if (!document.querySelector(".hero")) return;
+    try { if (sessionStorage.getItem("kale.perde")) return; sessionStorage.setItem("kale.perde", "1"); } catch (e) { return; }
+    var d = document.createElement("div");
+    d.className = "perde";
+    d.setAttribute("aria-hidden", "true");
+    d.innerHTML = '<div class="perde-ic"><span class="perde-logo"><svg viewBox="0 0 100 100"><path fill="currentColor" fill-rule="evenodd" d="M28 30 V18 a2 2 0 0 1 2-2 h7 a2 2 0 0 1 2 2 v7 h5.5 v-7 a2 2 0 0 1 2-2 h7 a2 2 0 0 1 2 2 v7 h5.5 v-7 a2 2 0 0 1 2-2 h7 a2 2 0 0 1 2 2 V78 a4 4 0 0 1-4 4 H32 a4 4 0 0 1-4-4 Z M50 41 a9 9 0 0 1 5.66 15.99 L58 72 H42 L44.34 56.99 A9 9 0 0 1 50 41 Z"/></svg></span><b>kale</b><i></i></div>';
+    document.body.appendChild(d);
+    setTimeout(function () { d.remove(); }, 1700);
+  }
+
+  // ---- Izgara çizgileri boyunca akan veri paketleri ----
+  function paketler() {
+    var z = document.querySelector(".zemin");
+    if (!z || document.querySelector(".app")) return; // panel bir çalışma ekranı: orada akış yok
+    var n = innerWidth < 700 ? 4 : 9;
+    for (var i = 0; i < n; i++) {
+      var p = document.createElement("i");
+      var dikey = i % 3 === 0;
+      p.className = "paket " + (dikey ? "dikey" : "yatay");
+      var hucre = 56 * (1 + Math.floor(Math.random() * 14));
+      p.style.setProperty(dikey ? "--x" : "--y", hucre + "px");
+      p.style.setProperty("--sure", (7 + Math.random() * 9).toFixed(1) + "s");
+      p.style.setProperty("--gecik", (-Math.random() * 14).toFixed(1) + "s");
+      z.appendChild(p);
+    }
+  }
+
+  // ---- İmleç halkası: geriden gelir, tıklanabilir şeylerin üstünde büyür ----
+  function imlecHalkasi() {
+    var h = document.createElement("div");
+    h.className = "imlec-halka";
+    h.setAttribute("aria-hidden", "true");
+    document.body.appendChild(h);
+    var x = -100, y = -100, tx = x, ty = y, calisiyor = false;
+    var TIK = "a, button, input, select, textarea, label, summary, [role='tab'], .entry, .record, .stat";
+    function ad() {
+      x += (tx - x) * 0.22; y += (ty - y) * 0.22;
+      h.style.transform = "translate3d(" + x + "px," + y + "px,0)";
+      if (Math.abs(tx - x) + Math.abs(ty - y) > 0.3) requestAnimationFrame(ad); else calisiyor = false;
+    }
+    addEventListener("pointermove", function (e) {
+      tx = e.clientX; ty = e.clientY; h.classList.add("acik");
+      var t = e.target.closest && e.target.closest(TIK);
+      h.classList.toggle("buyuk", !!t);
+      if (!calisiyor) { calisiyor = true; requestAnimationFrame(ad); }
+    }, { passive: true });
+    addEventListener("pointerdown", function () { h.classList.add("bas"); }, { passive: true });
+    addEventListener("pointerup", function () { h.classList.remove("bas"); }, { passive: true });
+    document.addEventListener("pointerleave", function () { h.classList.remove("acik"); });
+  }
+
+  // ---- Mıknatıs: tanıtım sayfasındaki ana düğmeler imlece doğru hafifçe çekilir ----
+  function miknatis() {
+    document.querySelectorAll(".hero-cta .btn, .cta-actions .btn, .dl-cta .btn, .nav-actions .btn-primary").forEach(function (b) {
+      b.classList.add("miknatisli");
+      b.addEventListener("pointermove", function (e) {
+        var r = b.getBoundingClientRect();
+        var dx = (e.clientX - r.left - r.width / 2) / r.width, dy = (e.clientY - r.top - r.height / 2) / r.height;
+        b.style.setProperty("--mx2", (dx * 10).toFixed(1) + "px");
+        b.style.setProperty("--my2", (dy * 8).toFixed(1) + "px");
+      });
+      b.addEventListener("pointerleave", function () { b.style.setProperty("--mx2", "0px"); b.style.setProperty("--my2", "0px"); });
+    });
+  }
+
+  // ---- 3D eğim: fiyat ve önizleme kartları imlece göre eğilir ----
+  function egim() {
+    document.querySelectorAll(".price, .window, .lens-card, .dl-steps li").forEach(function (k) {
+      k.classList.add("egik");
+      k.addEventListener("pointermove", function (e) {
+        var r = k.getBoundingClientRect();
+        var px = (e.clientX - r.left) / r.width - 0.5, py = (e.clientY - r.top) / r.height - 0.5;
+        k.style.setProperty("--egY", (px * 7).toFixed(2) + "deg");
+        k.style.setProperty("--egX", (-py * 7).toFixed(2) + "deg");
+      });
+      k.addEventListener("pointerleave", function () { k.style.setProperty("--egY", "0deg"); k.style.setProperty("--egX", "0deg"); });
+    });
+  }
+
+  // ---- Derinlik: kaydırınca sahne ve arka plan farklı hızda kayar ----
+  function derinlik() {
+    var bekliyor = false;
+    function guncelle() { bekliyor = false; root.style.setProperty("--kay", Math.min(scrollY, 2000).toFixed(0)); }
+    addEventListener("scroll", function () { if (!bekliyor) { bekliyor = true; requestAnimationFrame(guncelle); } }, { passive: true });
+    guncelle();
   }
 })();
