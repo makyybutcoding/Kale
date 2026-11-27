@@ -259,6 +259,8 @@ button.stat:hover::after { opacity: 1; transform: none; }
   .topbar h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .crumb { max-width: none; font-family: var(--display); font-size: 17px; font-weight: 750; letter-spacing: -0.02em; color: var(--text); }
   .crumb:not(:empty)::after { content: none; }
+  .topbar { gap: 6px; }
+  .topbar .lang-face svg:first-child { display: none; }
   .topbar .menu-btn { display: inline-grid; }
   .topbar .btn-primary { --h: 38px; padding: 0 12px; }
   .topbar .btn-primary .lbl { display: none; }
