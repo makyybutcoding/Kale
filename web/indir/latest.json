@@ -1,10 +1,10 @@
 {
-  "version": "0.2.0",
-  "notes": "Kale 0.2.0",
-  "pub_date": "2026-11-26T14:19:26Z",
+  "version": "0.2.1",
+  "notes": "Kale 0.2.1",
+  "pub_date": "2026-11-28T18:52:20Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSaGZTZzVwUTdZNGN3Q2lmM0cxbUp3anVBYkFmeHlac1Q0aWNTWitLT3FJRUJ6QUxwMUVMSTlCTDVzQ1MrWHlrUSsyaE1iajBJcU04TXRRYi9BM0ZQaUhEZkpCWVB3K1FRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1NzAyNzYzCWZpbGU6S2FsZV8wLjIuMF94NjQtc2V0dXAuZXhlCXZlcnNpb246MC4yLjAKSis5eU9tZjFseW9Qb3RUOTJRaW5YSEpzMzVweWVwdkkvMWQ4dHhHRVpjSTZUZjNDTDVRQ1VWUDExbEwwUVMxazh2ZDNFbmgzeDVPRVV0SG5CN0N6RHc9PQo=",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSaGZTZzVwUTdZNGFtTTd2Y1B5dlh2MHlscVZXcUI5b2xuVFNqYWFtKytTTXZaNlZmZ2Z2NU5aaU1ObFhDZk92MXNKcDUrNno2ckI2VjBlQWtuTUZpcnZTRzRhVUlqZ2dFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1ODkxOTM4CWZpbGU6S2FsZV8wLjIuMV94NjQtc2V0dXAuZXhlCXZlcnNpb246MC4yLjEKTktGck02SlpVZUVUTnl3Y0lCMjhtWk9QdFpoNzVrUG5LekpQS0QwdHk4aUY5bzBJZklSZWlCQnljU0ZhclE3OUFZdzZveXhwQVNoZ3BYSk5TUEhjQVE9PQo=",
       "url": "https://kale-wine.vercel.app/indir/KaleSetup.exe"
     }
   }
