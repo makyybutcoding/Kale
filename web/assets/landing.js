@@ -192,3 +192,21 @@ document.querySelectorAll("[data-lens]").forEach((b) => b.addEventListener("clic
   document.querySelectorAll("[data-lens]").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
   scrambleTo(b.dataset.lens);
 }));
+
+// Oturumu açık olan biri tanıtım sayfasına gelirse (ör. panelden çıkmadan) doğrudan paneline dönebilsin
+fetch("/api/me", { credentials: "same-origin", headers: { accept: "application/json" } })
+  .then((r) => (r.ok ? r.json() : null))
+  .then((me) => {
+    if (!me || !me.company) return;
+    const kutu = document.querySelector(".nav-actions");
+    if (!kutu) return;
+    kutu.querySelectorAll(".nav-login, .btn-primary").forEach((a) => a.remove());
+    const a = document.createElement("a");
+    a.href = "panel.html";
+    a.className = "btn btn-primary btn-sm";
+    a.innerHTML = `${icon("arrow")}<span>Panele dön</span>`;
+    kutu.appendChild(a);
+    document.querySelectorAll('.nav-links a[href="giris.html"]').forEach((g) => { g.href = "panel.html"; g.textContent = "Panele dön"; });
+
+  })
+  .catch(() => {});

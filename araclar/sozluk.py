@@ -25,6 +25,8 @@ ROWS = [
     ("Koyu temaya geç", "Switch to dark theme", "Zum dunklen Design wechseln", "Cambiar a tema oscuro"),
     ("Açık temaya geç", "Switch to light theme", "Zum hellen Design wechseln", "Cambiar a tema claro"),
     ("Tema", "Theme", "Design", "Tema"),
+    ("Panele dön", "Back to panel", "Zurück zum Panel", "Volver al panel"),
+    ("Kale — genel bakışa dön", "Kale — back to overview", "Kale — zurück zur Übersicht", "Kale — volver al resumen"),
     ("Koyu tema", "Dark theme", "Dunkles Design", "Tema oscuro"),
     ("Açık tema", "Light theme", "Helles Design", "Tema claro"),
     ("Giriş", "Log in", "Anmelden", "Entrar"),

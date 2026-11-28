@@ -10,6 +10,16 @@
   catch (e) { root.dataset.theme = "dark"; }
   root.classList.add("js-gelecek");
 
+  // Sayfalar arası geçiş, yeni bir gezinmeyle yarıda kesilirse tarayıcı geçişi iptal eder;
+  // bu beklenen bir durum, konsola hata olarak düşmesin.
+  function gecisiSustur(e) {
+    var vt = e && e.viewTransition;
+    if (!vt) return;
+    ["ready", "finished", "updateCallbackDone"].forEach(function (k) { if (vt[k] && vt[k].catch) vt[k].catch(function () {}); });
+  }
+  addEventListener("pagereveal", gecisiSustur);
+  addEventListener("pageswap", gecisiSustur);
+
   var azHareket = matchMedia("(prefers-reduced-motion: reduce)").matches;
   var inceImlec = matchMedia("(hover: hover) and (pointer: fine)").matches;
 
@@ -37,7 +47,7 @@
     var z = document.createElement("div");
     z.className = "zemin";
     z.setAttribute("aria-hidden", "true");
-    z.innerHTML = '<i class="au au1"></i><i class="au au2"></i><i class="au au3"></i><i class="izgara"></i>';
+    z.innerHTML = '<i class="au au1"></i><i class="au au2"></i><i class="au au3"></i>';
     document.body.prepend(z);
   }
 
@@ -116,6 +126,7 @@
     }
     function ciz() {
       if (!gorunur || document.hidden) { kare = 0; return; }
+      if (kayiyor) { kare = requestAnimationFrame(ciz); return; }
       ctx.clearRect(0, 0, W, H);
       var esik = 130, i, j, p, q, dx, dy, d2;
       for (i = 0; i < noktalar.length; i++) {
@@ -178,7 +189,7 @@
         if (el.classList.contains("eyebrow")) cozul(el);
         el.querySelectorAll && el.querySelectorAll(".amount b").forEach(say);
       });
-    }, { rootMargin: "0px 0px -8% 0px", threshold: 0.12 });
+    }, { rootMargin: "0px 0px 12% 0px", threshold: 0 });
     els.forEach(function (el) { io.observe(el); });
   }
 
@@ -323,9 +334,27 @@
 
   // ---- Derinlik: kaydırınca sahne ve arka plan farklı hızda kayar ----
   function derinlik() {
+    var hedefler = [[".hero-stage", -0.12], [".hero h1", 0.06], [".zemin .au1", -0.08], [".zemin .au3", -0.15]]
+      .map(function (h) { return [document.querySelector(h[0]), h[1]]; }).filter(function (h) { return h[0]; });
+    if (!hedefler.length) return;
     var bekliyor = false;
-    function guncelle() { bekliyor = false; root.style.setProperty("--kay", Math.min(scrollY, 2000).toFixed(0)); }
+    function guncelle() {
+      bekliyor = false;
+      var y = Math.min(scrollY, 1400);
+      hedefler.forEach(function (h) { h[0].style.translate = "0 " + (y * h[1]).toFixed(1) + "px"; });
+    }
     addEventListener("scroll", function () { if (!bekliyor) { bekliyor = true; requestAnimationFrame(guncelle); } }, { passive: true });
     guncelle();
   }
+
+  // ---- Kaydırma sürerken süs animasyonları duraklar (akıcı kaydırma için) ----
+  var kayiyor = false;
+  (function () {
+    var t = 0;
+    addEventListener("scroll", function () {
+      if (!kayiyor) { kayiyor = true; root.classList.add("kayiyor"); }
+      clearTimeout(t);
+      t = setTimeout(function () { kayiyor = false; root.classList.remove("kayiyor"); }, 160);
+    }, { passive: true });
+  })();
 })();
