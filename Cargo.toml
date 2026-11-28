@@ -3,7 +3,7 @@ name = "kale"
 version = "0.1.0"
 edition = "2021"
 description = "Kale — şirket içi, uçtan uca şifreli iletişim platformu"
-license-file = "LICENSE"
+license = "MIT"
 publish = false
 
 [dependencies]

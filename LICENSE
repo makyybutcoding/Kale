@@ -1,6 +1,25 @@
-Telif Hakkı (c) 2026 Kale. Tüm hakları saklıdır.
+MIT License
 
-Bu yazılım ve kaynak kodu özeldir (proprietary). Açık kaynak değildir.
-Yazılı izin olmadan kopyalanamaz, değiştirilemez, dağıtılamaz, yayımlanamaz,
-alt lisanslanamaz veya satılamaz. Hizmet, yalnızca ücretli abonelik
-koşulları çerçevesinde kullanılabilir.
+Copyright (c) 2026 Kale
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+Yazı tipleri (web/assets/fonts, masaustu/dist/fonts) kendi lisanslarıyla gelir:
+SIL Open Font License 1.1 (Bricolage Grotesque, Figtree, JetBrains Mono, Space Grotesk).

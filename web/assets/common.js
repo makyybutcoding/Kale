@@ -16,6 +16,9 @@ export async function api(path, { method = "GET", body } = {}) {
       document.cookie = "kale_test_ok=; Path=/; Max-Age=0";
       // "#" kısmında taşınır ki davet anahtarı (#davet=) sunucuya gitmesin
       location.replace(new URL("kilit.html#r=" + encodeURIComponent(location.pathname + location.search + location.hash), location.href).href);
+      // Sayfa kapıya gidiyor: hata fırlatma, yoksa sayfanın kendi hata yakalayıcısı
+      // (ör. "oturum yok → giriş sayfası") bu yönlendirmeyi ezer.
+      return new Promise(() => {});
     }
     const err = new Error(data.error || `${tr("Sunucudan beklenmeyen yanıt")} (HTTP ${res.status}). ${tr("Lütfen tekrar deneyin.")}`);
     err.status = res.status;

@@ -7,9 +7,6 @@ bindThemeButtons();
 
 const $ = (id) => document.getElementById(id);
 
-const params = new URLSearchParams(location.search);
-const planParam = params.get("plan");
-if (planParam === "aylik" || planParam === "yillik") document.querySelector(`input[name=plan][value=${planParam}]`).checked = true;
 if (!cryptoAvailable()) $("no-crypto").hidden = false;
 
 document.querySelectorAll("[data-reveal]").forEach((b) => {
@@ -48,7 +45,7 @@ function goStep(n) {
   $("st2").classList.toggle("on", n === 2);
   $("step-sub").textContent = n === 1
     ? "Önce şirketinizi ve yönetici parolanızı belirleyin."
-    : "Planınızı ve şirket şifresinin yenilenme sıklığını seçin.";
+    : "Şirket şifresinin ne sıklıkla yenileneceğini seçin.";
 }
 
 $("next").addEventListener("click", () => {
@@ -81,7 +78,7 @@ $("form").addEventListener("submit", async (e) => {
       method: "POST",
       body: {
         name: company,
-        plan: document.querySelector("input[name=plan]:checked").value,
+        plan: "ucretsiz",
         period: Number(document.querySelector("input[name=period]:checked").value),
         ...payload,
       },

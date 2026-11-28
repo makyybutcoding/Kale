@@ -27,13 +27,13 @@ fresh t_unit
 KALE_TEST_DATABASE_URL="$PGURL/t_unit" cargo test -q 2>&1 | grep -E "test result|FAILED|panicked" | head -3
 
 serve t_roller 8080; serve t_engel 8093; serve t_kart 8094; serve t_dil 8095; serve t_mesaj 8096; serve t_sizinti 8097
-# Test kapısı açık sunucu (deneme parolasıyla; gerçek parola testlerde kullanılmaz)
+# İsteğe bağlı test kapısı açık sunucu (deneme parolasıyla; gerçek parola testlerde kullanılmaz)
 fresh t_kapi
 KALE_TEST_GATE=1 KALE_TEST_PASSWORD_HASH="$(echo 'Deneme-Kapi-Parolasi-42' | ./target/debug/kale test-parolasi)" \
   DATABASE_URL="$PGURL/t_kapi" PORT=8098 ./target/debug/kale >"$OUT/t_kapi.log" 2>&1 & pids+=($!)
+# Herkese açık sunucu (Kale'nin yayındaki hâli: test kapısı kapalı)
 fresh t_uygulama
-KALE_TEST_GATE=1 KALE_TEST_PASSWORD_HASH="$(echo 'Deneme-Kapi-Parolasi-42' | ./target/debug/kale test-parolasi)" \
-  DATABASE_URL="$PGURL/t_uygulama" PORT=8099 ./target/debug/kale >"$OUT/t_uygulama.log" 2>&1 & pids+=($!)
+DATABASE_URL="$PGURL/t_uygulama" PORT=8099 ./target/debug/kale >"$OUT/t_uygulama.log" 2>&1 & pids+=($!)
 sleep 2
 fail=0
 run() { # run <test> <db>

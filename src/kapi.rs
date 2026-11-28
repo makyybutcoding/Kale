@@ -1,11 +1,11 @@
-//! Test kapısı: site test aşamasındayken yalnızca parolayı bilenler girebilsin.
+//! Test kapısı (isteğe bağlı): site yeniden kapalı teste alınırsa yalnızca parolayı bilenler girebilsin.
 //!
-//! - Açıkken (Vercel'de kendiliğinden; başka yerde KALE_TEST_GATE=1) parolasız her API isteği
-//!   reddedilir. Sayfalar da tarayıcıyı kapı sayfasına (kilit.html) yönlendirir.
+//! - Varsayılan KAPALI: Kale herkese açık. Açmak için KALE_TEST_GATE=1.
+//! - Açıkken parolasız her API isteği reddedilir; sayfa ilk API isteğinde kapı sayfasına
+//!   (kilit.html) yönlenir ve parola girilince kaldığı yere (davet anahtarı dahil) döner.
 //! - Parolanın kendisi kodda yok; yalnızca argon2 özeti var. Değiştirmek için:
 //!   `kale test-parolasi` ile yeni özeti üretip KALE_TEST_PASSWORD_HASH ortam değişkenine
 //!   yazın (ya da aşağıdaki VARSAYILAN_OZET'i değiştirin).
-//! - Kapatmak (herkese açmak) için: KALE_TEST_GATE=0.
 
 use std::sync::Arc;
 
@@ -42,9 +42,8 @@ impl Kapi {
     /// Ortama göre kapıyı kurar; kapalıysa None.
     pub fn from_env(server_key: &[u8; 32]) -> Option<Arc<Kapi>> {
         let acik = match std::env::var("KALE_TEST_GATE").ok().as_deref() {
-            Some("0") | Some("false") => false,
-            Some(_) => true,
-            None => std::env::var("VERCEL").is_ok(),
+            Some("1") | Some("true") => true,
+            _ => false, // Kale herkese açık: kapı yalnızca açıkça istenirse
         };
         if !acik {
             return None;

@@ -1,6 +1,7 @@
 {
   "name": "kale-masaustu",
   "private": true,
+  "license": "MIT",
   "version": "0.2.1",
   "description": "Kale masaüstü uygulaması (Windows) — Tauri",
   "scripts": {

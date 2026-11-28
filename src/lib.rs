@@ -38,7 +38,6 @@ const STAFF_SESSION_SECS: u64 = 12 * 3600;
 const OWNER_SESSION_SECS: u64 = 7 * 24 * 3600;
 /// Yöneticilerin oturumu kullandıkça uzar: 90 gün hiç girmezse kapanır.
 const ADMIN_SESSION_SECS: u64 = 90 * 24 * 3600;
-const TRIAL_SECS: u64 = 14 * 24 * 3600;
 const MAX_CT_LEN: usize = 512 * 1024;
 const KINDS: [&str; 3] = ["duyuru", "toplanti", "veri"];
 
@@ -371,7 +370,9 @@ struct CreateCompany {
     kdf_salt: String,   // base64
     wrapped_dk: String, // base64, AES-GCM ile sarılmış veri anahtarı
     wrap_iv: String,    // base64
-    plan: String,
+    /// Kale ücretsiz: alan yalnızca eski istemcilerle uyum için (yoksa "ucretsiz").
+    #[serde(default)]
+    plan: Option<String>,
     period: u64,
 }
 
@@ -381,7 +382,9 @@ async fn create_company(State(state): State<AppState>, Json(req): Json<CreateCom
     if key.chars().count() < 2 || key.chars().count() > 64 {
         return Err(bad("Şirket adı 2–64 karakter olmalıdır."));
     }
-    if !matches!(req.plan.as_str(), "aylik" | "yillik") {
+    // Kale tamamen ücretsiz: tek plan var. Eski istemcilerin gönderdiği plan adları da kabul edilir.
+    let plan = req.plan.as_deref().unwrap_or("ucretsiz");
+    if !matches!(plan, "ucretsiz" | "aylik" | "yillik") {
         return Err(bad("Geçersiz plan."));
     }
     if !matches!(req.period, 1800 | 3600) {
@@ -416,9 +419,9 @@ async fn create_company(State(state): State<AppState>, Json(req): Json<CreateCom
     .bind(&req.wrap_iv)
     .bind(random_bytes::<32>().to_vec())
     .bind(req.period as i64)
-    .bind(&req.plan)
+    .bind("ucretsiz")
     .bind(t as i64)
-    .bind((t + TRIAL_SECS) as i64)
+    .bind(0_i64) // deneme süresi yok
     .fetch_one(&state.db)
     .await;
     let company_id = match res {

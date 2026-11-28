@@ -100,7 +100,8 @@ const INLINE = new Set(["B", "STRONG", "EM", "I", "U", "A", "SPAN", "BR", "SMALL
 const ATTRS = ["placeholder", "aria-label", "title", "alt"];
 const done = new WeakMap(); // çevrilmiş metin düğümü -> çevirisi (tekrar çevirmemek için)
 
-const blocked = (el) => el.closest && el.closest('[translate="no"], script, style, svg');
+// Sayfadan çıkmış düğüm (el null) de "atla" sayılır: hızlı değişen metinlerde gözlemci geç kalabilir.
+const blocked = (el) => !el || (el.closest && !!el.closest('[translate="no"], script, style, svg'));
 
 function isMixed(el) {
   let text = false, inline = false;

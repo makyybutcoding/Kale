@@ -1,5 +1,6 @@
-// Test kapısı: parola girilmemişse sayfa açılmadan kapı sayfasına (kilit.html) geçilir.
-// Bu yalnızca yönlendirmedir; asıl denetim sunucudadır (parolasız hiçbir API isteği kabul edilmez).
+// Masaüstü uygulamasını tanır ve eski uygulama sürümlerine yeniden kurma uyarısı gösterir.
+// (Eskiden test kapısına yönlendirme de buradaydı. Kale artık herkese açık; isteğe bağlı kapı
+// açılırsa sayfa ilk API isteğinde kapıya yönlenir — bkz. common.js ve src/kapi.rs.)
 (function () {
   // Masaüstü uygulamasını tanı: yeni sürümler siteyi "?uygulama=1" ile açar; eski sürümler (0.1.0)
   // açılış ekranından geldiği için tarayıcı kaynağı "http://tauri.localhost" (Windows) ya da
@@ -40,8 +41,4 @@
     d.append(m, a, k);
     document.body.prepend(d);
   }
-  if (/(^|;\s*)kale_test_ok=1(;|$)/.test(document.cookie)) return;
-  // Dönüş adresi "#" kısmında taşınır: davet bağlantısının anahtarı (#davet=...) sunucuya HİÇ gitmesin.
-  var dondur = location.pathname + location.search + location.hash;
-  location.replace(new URL("kilit.html#r=" + encodeURIComponent(dondur), location.href).href);
 })();

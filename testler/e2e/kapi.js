@@ -1,4 +1,4 @@
-// Test kapısı (port 8098). Sunucu şu ortamla başlatılır:
+// İsteğe bağlı test kapısı (port 8098; Kale herkese açık, kapı varsayılan kapalı). Sunucu şu ortamla başlatılır:
 //   KALE_TEST_GATE=1 KALE_TEST_PASSWORD_HASH=$(echo 'Deneme-Kapi-Parolasi-42' | kale test-parolasi)
 const { chromium } = require('playwright');
 const S = process.argv[2];
@@ -11,8 +11,12 @@ const ok = (c, m) => { console.log((c ? 'GEÇTİ ' : 'KALDI ') + m); if (!c) pro
   const p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(String(e)));
   const sunucuyaGiden = []; ctx.on('request', (r) => sunucuyaGiden.push(r.url() + ' ' + (r.postData() || '')));
 
-  // Parolasız: sayfa kapıya, API 401
-  await p.goto(U + '/giris.html#davet=ornek'); await p.waitForURL('**/kilit.html**');
+  // Kapı açıkken de sayfalar açılır; parolasız ilk API isteğinde sayfa kapıya yönlenir, API 401
+  await p.goto(U + '/giris.html#davet=ornek'); await p.waitForTimeout(600);
+  ok(p.url().endsWith('/giris.html#davet=ornek'), 'kapı açıkken sayfa açılıyor (yönlendirme ilk API isteğinde)');
+  await p.fill('#s-company', 'Kapı Şirketi'); await p.fill('#s-name', 'Deneme Kişi');
+  await p.locator('#otp input').first().click(); await p.keyboard.type('123456');
+  await p.waitForURL('**/kilit.html**');
   ok(p.url().includes('kilit.html#r='), 'parolasız ziyaretçi kapı sayfasına yönlendi (dönüş adresi # içinde)');
   ok(decodeURIComponent(p.url()).includes('/giris.html#davet=ornek'), 'dönüş adresi davet (#) kısmıyla saklandı');
   const r1 = await p.evaluate(async () => { const r = await fetch('/api/companies/salt?name=x'); return [r.status, await r.json()]; });
@@ -63,7 +67,7 @@ const ok = (c, m) => { console.log((c ? 'GEÇTİ ' : 'KALDI ') + m); if (!c) pro
 
   // Telefon görünümü ve taşma
   const m = await (await b.newContext({ locale: 'tr-TR', viewport: { width: 375, height: 740 }, deviceScaleFactor: 2 })).newPage();
-  await m.goto(U + '/'); await m.waitForURL('**/kilit.html**'); await m.waitForTimeout(700);
+  await m.goto(U + '/kilit.html'); await m.waitForTimeout(700);
   const sw = await m.evaluate(() => document.documentElement.scrollWidth);
   ok(sw <= 375, `telefonda taşma yok (${sw}px)`);
   await m.screenshot({ path: S + '/shots/kapi-telefon.png' });

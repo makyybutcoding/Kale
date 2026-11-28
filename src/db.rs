@@ -17,9 +17,9 @@ CREATE TABLE IF NOT EXISTS companies (
     wrap_iv      TEXT NOT NULL,
     otp_secret   BYTEA NOT NULL,     -- dönen kodun sırrı
     period       BIGINT NOT NULL,    -- saniye: 1800 veya 3600
-    plan         TEXT NOT NULL,      -- 'aylik' | 'yillik'
+    plan         TEXT NOT NULL,      -- 'ucretsiz' (eski kayıtlarda 'aylik' | 'yillik')
     created_at   BIGINT NOT NULL,
-    trial_until  BIGINT NOT NULL
+    trial_until  BIGINT NOT NULL     -- artık kullanılmıyor (Kale ücretsiz); 0
 );
 
 CREATE TABLE IF NOT EXISTS sessions (

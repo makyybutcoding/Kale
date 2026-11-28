@@ -1,7 +1,7 @@
 # Kale — şirket içi, uçtan uca şifreli iletişim
 
-Şirket sahibi düşük bir aylık / yıllık ücretle şirket hesabı açar; duyurular, toplantılar ve
-şirket verileri ayrı panellerden personele iletilir. **İçerik tarayıcıda şifrelenir, sunucu
+**Ücretsiz ve açık kaynak (MIT).** Şirket sahibi ücretsiz bir şirket hesabı açar; duyurular, toplantılar,
+şirket verileri ve mesajlar ayrı panellerden personele iletilir. **İçerik tarayıcıda şifrelenir, sunucu
 okuyamaz.** Personel, 30 veya 60 dakikada bir yenilenen 6 haneli şirket şifresiyle girer:
 
 ```
@@ -123,7 +123,7 @@ dil ya da İngilizce); her sayfadaki dil seçicisiyle değiştirilebilir ve hat�
 
 ## Sayfalar
 
-- `/` — tanıtım sitesi (nasıl çalışır, özellikler, güvenlik, fiyatlar, SSS)
+- `/` — tanıtım sitesi (nasıl çalışır, özellikler, güvenlik, ücretsiz, SSS)
 - `/kayit.html` — şirket hesabı açma (2 adım: şirket + parola → plan + kod sıklığı)
 - `/giris.html` — personel girişi (şirket adı + 6 haneli şifre) ve yönetici girişi
 - `/panel.html` — panel: genel bakış, duyurular, toplantılar, şirket verileri;
@@ -131,12 +131,12 @@ dil ya da İngilizce); her sayfadaki dil seçicisiyle değiştirilebilir ve hat�
 
 ## Henüz yapılmayanlar
 
-- Ödeme entegrasyonu (iyzico / Stripe vb.) — şu an 14 günlük deneme süresi kaydediliyor.
 - Dosya / ek yükleme, e-posta bildirimi, mobil uygulama.
 
 ## Lisans
 
-Özel yazılım, tüm hakları saklıdır. Açık kaynak değildir — bkz. [LICENSE](LICENSE).
+[MIT](LICENSE) — özgürce kullanın, değiştirin, dağıtın; kendi sunucunuzda çalıştırın. Yazı tipleri SIL Open Font
+License 1.1 ile gelir. Katkılar (hata bildirimi, çeviri, kod) memnuniyetle karşılanır.
 
 ## Test sürümü (sunucusuz)
 
