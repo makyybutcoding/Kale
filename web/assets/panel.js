@@ -336,8 +336,7 @@ function viewErisim() {
 
 function viewAyarlar() {
   const m = state.me;
-  const trialDays = Math.max(0, Math.ceil((m.trial_until - Date.now() / 1000) / 86400));
-  return `<div class="page-head"><div><h2>Ayarlar</h2><p>Şirket şifresi, güvenlik ve abonelik.</p></div></div>
+  return `<div class="page-head"><div><h2>Ayarlar</h2><p>Şirket şifresi ve güvenlik.</p></div></div>
   <div class="section-title">Şirket şifresi</div>
   <div class="card settings-card">
     <div class="setting"><div><h4>Yenilenme sıklığı</h4><p>6 haneli şirket şifresinin ne sıklıkla değişeceği.</p></div>
@@ -357,10 +356,10 @@ function viewAyarlar() {
     <div class="setting"><div><h4>Anahtar parmak izi</h4><p>Personelinizin cihazındaki parmak iziyle aynı olmalıdır.</p></div>
       <span class="tag mono">${esc(state.fp || "—")}</span></div>
   </div>
-  <div class="section-title">Abonelik</div>
+  <div class="section-title">Kale</div>
   <div class="card settings-card">
-    <div class="setting"><div><h4>${m.plan === "yillik" ? "Yıllık plan · ₺399 / yıl" : "Aylık plan · ₺49 / ay"}</h4><p>Sınırsız personel, tüm özellikler dahil.</p></div>
-      <span class="tag ${trialDays ? "tag-brand" : "tag-warn"}">${trialDays ? `Deneme: ${trialDays} gün kaldı` : "Deneme sona erdi"}</span></div>
+    <div class="setting"><div><h4>Ücretsiz</h4><p>Sınırsız personel, tüm özellikler dahil. Ödeme bilgisi gerekmez.</p></div>
+      <span class="tag tag-accent">${icon("check")}Ücretsiz</span></div>
   </div>`;
 }
 

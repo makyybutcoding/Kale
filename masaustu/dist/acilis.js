@@ -12,7 +12,7 @@
   var $ = function (id) { return document.getElementById(id); };
   $("metin").textContent = T.b; $("hata-metin").textContent = T.h; $("tekrar").textContent = T.t; $("foot").textContent = T.f;
 
-  var SURUM = "0.2.0"; // tauri.conf.json ile aynı (site eski uygulamaları bundan ayırır)
+  var SURUM = "0.2.1"; // tauri.conf.json ile aynı (site eski uygulamaları bundan ayırır)
 
   // Güncelleme (yalnızca uygulamanın içinde; komutlar yalnızca bu yerel ekrana açık)
   var ic = window.__TAURI_INTERNALS__;

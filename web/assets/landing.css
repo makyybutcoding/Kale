@@ -302,6 +302,7 @@ html, body { overflow-x: clip; }
 .price-head { max-width: 640px; margin: 0 auto 52px; text-align: center; }
 .price-head h2 { text-wrap: balance; }
 .price-head p { font-size: 17.5px; }
+.prices-tek { grid-template-columns: minmax(0, 520px) !important; justify-content: center; }
 .prices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; max-width: 880px; margin: 0 auto; align-items: stretch; }
 .price { position: relative; padding: 34px; display: flex; flex-direction: column; border-radius: var(--radius-lg); background: var(--surface); border: 1.5px solid var(--border-strong); }
 .price.featured { border-color: var(--text); box-shadow: 6px 6px 0 var(--brand); }

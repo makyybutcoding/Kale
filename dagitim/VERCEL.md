@@ -49,14 +49,15 @@ Kale, Supabase'in kendi web API'sinin bu tablolara erişimini de kapatır.
    - `www` için **CNAME** → Vercel'in verdiği adres
 3. Birkaç dakika içinde Vercel "Valid Configuration" der ve HTTPS sertifikasını kendisi alır.
 
-## Test kapısı (parola)
-Vercel'de site **parolalıdır**: açılınca "Kale test kapısı" sayfası gelir; parolasız hiçbir API isteği
-kabul edilmez. Parola size ayrıca iletildi; kodda yalnızca argon2 özeti var. Bir cihaz 30 gün hatırlanır.
+## Test kapısı (isteğe bağlı, varsayılan kapalı)
+Kale **herkese açık ve ücretsizdir**; kapı varsayılan olarak kapalıdır. Siteyi yeniden kapalı teste
+almak isterseniz Vercel → Settings → Environment Variables'a `KALE_TEST_GATE` = `1` ekleyip Redeploy
+edin: parolasız API istekleri reddedilir ve sayfa ilk istekte "Kale test kapısı"na yönlenir (davet
+bağlantısı dahil kaldığı yere döner). Kodda yalnızca parolanın argon2 özeti var; bir cihaz 30 gün hatırlanır.
 
 - **Parolayı değiştirmek:** yerelde `echo 'YeniParola' | cargo run -q -- test-parolasi` → çıkan `$argon2id$…`
-  satırını Vercel → Settings → Environment Variables'a `KALE_TEST_PASSWORD_HASH` olarak ekleyin, Redeploy.
-  Eski parolayla girilmiş cihazlar da kapıya döner.
-- **Herkese açmak (test bitince):** `KALE_TEST_GATE` = `0` ekleyin, Redeploy.
+  satırını `KALE_TEST_PASSWORD_HASH` olarak ekleyin, Redeploy.
+- **Yeniden herkese açmak:** `KALE_TEST_GATE` değişkenini silin (ya da `0` yapın), Redeploy.
 
 ## Sorun olursa
 - **Site açılıyor ama giriş "Sunucu hatası" diyor** → `DATABASE_URL` yanlış ya da parola yerine yazılmamış.
