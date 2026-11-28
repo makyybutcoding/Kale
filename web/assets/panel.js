@@ -457,6 +457,10 @@ function render() {
   if ((state.view === "erisim" && !isManager()) || (state.view === "ayarlar" && !isOwner())) state.view = "genel";
   document.querySelectorAll("[data-view]").forEach((b) => { if (b.dataset.view === state.view) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
   $("view-title").textContent = TITLES[state.view];
+  // Üstteki "Yeni" düğmesi bulunulan bölüme göre adlanır (sayfadaki aynı düğme masaüstünde gizlidir)
+  const NEW_LABEL = { duyuru: "Yeni duyuru", toplanti: "Toplantı planla", veri: "Yeni kayıt" };
+  const nl = $("new-btn").querySelector(".lbl");
+  if (nl) nl.textContent = NEW_LABEL[state.view] || "Yeni oluştur";
   document.title = `${TITLES[state.view]} — ${state.me.company} · Kale`;
   const u = unread().length;
   document.querySelectorAll(".js-unread").forEach((el) => { el.hidden = !u; el.textContent = u; });
@@ -555,7 +559,13 @@ function setComposeKind(kind) {
   $("compose-title").textContent = { duyuru: "Yeni duyuru", toplanti: "Toplantı planla", veri: "Yeni veri kaydı" }[kind];
   $("compose-fields").innerHTML = FIELDS[kind]();
   $("compose-error").hidden = true;
-  setTimeout(() => $("f-title")?.focus(), 30);
+  // Başlığa odaklan — ama kullanıcı bu arada başka bir alana geçtiyse odağı geri çalma
+  // (tarayıcı yoğunken zamanlayıcı geç tetiklenir; yazılan metin yanlış alana gitmesin)
+  setTimeout(() => {
+    const ae = document.activeElement;
+    if (ae && ae.closest && ae.closest("#compose-fields") && ae.id !== "f-title") return;
+    $("f-title")?.focus();
+  }, 30);
 }
 
 function openCompose(kind) {
@@ -913,6 +923,7 @@ async function init() {
   }
   const m = state.me;
   $("company-name").textContent = m.company;
+  $("crumb-company").textContent = m.company;
   $("company-av").textContent = initials(m.company);
   $("me-name").textContent = m.display_name;
   $("me-av").textContent = initials(m.display_name);

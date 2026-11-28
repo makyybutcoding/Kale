@@ -12,7 +12,9 @@
 .gate-logo .logo-mark { background: #fff; color: #2238b8; }
 .gate-tools { display: flex; gap: 8px; align-items: center; }
 .gate-tools .icon-btn { color: #fff; border-color: rgba(255, 255, 255, .25); background: rgba(255, 255, 255, .08); }
-.gate-tools .lang-switch select { background: rgba(255, 255, 255, .1); color: #fff; border-color: rgba(255, 255, 255, .25); }
+.gate-tools .lang-face { background: rgba(255, 255, 255, .1); color: rgba(255, 255, 255, .8); border-color: rgba(255, 255, 255, .25); }
+.gate-tools .lang-face b { color: #fff; }
+.gate-tools .lang-switch:hover .lang-face { border-color: rgba(255, 255, 255, .6); color: #fff; }
 .gate-tools .lang-switch select option { color: #15181d; }
 
 .gate-main { display: grid; place-items: center; padding: 40px 0; }

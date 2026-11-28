@@ -57,6 +57,15 @@ const ok = (c, m) => { console.log((c ? 'GEÇTİ ' : 'KALDI ') + m); if (!c) pro
   await o.click('[data-action=demote]'); await confirm(o);
   await s.reload(); await s.waitForTimeout(1000);
   ok(await s.locator('#me-role').innerText() === 'Personel', 'yetki alındı, Ayşe tekrar personel');
+  // Panelde sol üstteki logo oturumdan atmaz: Genel bakış'a döner
+  await s.click('.side [data-view=duyuru]'); await s.waitForTimeout(300);
+  await s.click('.side .logo'); await s.waitForTimeout(700);
+  ok(s.url().includes('panel.html') && await s.locator('.side [data-view=genel][aria-current=page]').count() === 1, 'personel: logoya basınca panelde Genel bakış açıldı (oturum sürüyor)');
+  // Oturum açıkken tanıtım sayfası "Panele dön" gösterir
+  await s.goto('http://localhost:8080/'); await s.waitForTimeout(1200);
+  ok(await s.locator('.nav-actions a[href="panel.html"]').count() === 1, 'oturum açıkken tanıtım sayfasında "Panele dön" var');
+  await s.click('.nav-actions a[href="panel.html"]'); await s.waitForURL('**/panel.html**'); await s.waitForTimeout(1000);
+  ok(await s.locator('#me-role').innerText() === 'Personel', '"Panele dön" ile aynı oturumla panele dönüldü');
   await o.click('[data-action=kick]'); await confirm(o);
   await s.reload(); await s.waitForTimeout(1200);
   ok(s.url().includes('giris.html'), 'tek kişiyi çıkarma: Ayşe giriş ekranına düştü');

@@ -4,23 +4,25 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Panel — Kale</title>
-  <meta name="theme-color" content="#eceee8">
+  <meta name="theme-color" content="#04050d">
   <meta name="robots" content="noindex">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <script src="assets/kapi.js"></script>
+  <script src="assets/gelecek.js"></script>
   <link rel="stylesheet" href="assets/style.css">
   <link rel="stylesheet" href="assets/panel.css">
+  <link rel="stylesheet" href="assets/gelecek.css">
   <script type="module" src="assets/panel.js"></script>
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" class="defs">
-  <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3fc7b8"/><stop offset="1" stop-color="#3fc7b8"/></linearGradient></defs>
+  <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3557F0"/><stop offset="1" stop-color="#A9BBFF"/></linearGradient></defs>
 </svg>
 
 <div class="app" id="app">
   <aside class="side" id="side">
-    <a href="./" class="logo"><span class="logo-mark" data-icon="logo"></span>kale</a>
+    <a href="panel.html#genel" class="logo" data-go="genel" aria-label="Kale — genel bakışa dön"><span class="logo-mark" data-icon="logo"></span>kale</a>
     <div class="company-chip">
       <span class="av" id="company-av">K</span>
       <div><b id="company-name" translate="no">…</b><small data-icon="lock">Uçtan uca şifreli</small></div>
@@ -52,7 +54,7 @@
   <div class="main">
     <header class="topbar">
       <button class="icon-btn menu-btn" id="menu-btn" aria-label="Menüyü aç" data-icon="menu"></button>
-      <h1 id="view-title">Genel bakış</h1>
+      <div class="crumbs"><span class="crumb" id="crumb-company" translate="no"></span><h1 id="view-title">Genel bakış</h1></div>
       <button class="icon-btn" data-theme-toggle type="button"></button>
       <button class="btn btn-primary btn-sm manager-only" id="new-btn" hidden><span data-icon="plus"></span><span class="lbl">Yeni oluştur</span></button>
     </header>

@@ -56,7 +56,9 @@ const ok = (c, m) => { console.log((c ? 'GEÇTİ ' : 'KALDI ') + m); if (!c) pro
 
   // Kapı çerezi silinince (ör. süresi dolunca) API kapıya geri yollar
   await ctx.clearCookies({ name: 'kale_test' });
-  await p.reload(); await p.waitForTimeout(1500);
+  // Yenileme sırasında panel 401 alıp kapıya yönlendirir; bu yönlendirme yenilemeyi "kesebilir" (beklenen)
+  await p.reload().catch(() => {});
+  await p.waitForURL('**/kilit.html**', { timeout: 10000 }).catch(() => {});
   ok(p.url().includes('kilit.html'), 'kapı çerezi gidince sayfa kapıya döndü');
 
   // Telefon görünümü ve taşma
