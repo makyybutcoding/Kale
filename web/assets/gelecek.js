@@ -260,7 +260,7 @@
     d.setAttribute("aria-hidden", "true");
     d.innerHTML = '<div class="perde-ic"><span class="perde-logo"><svg viewBox="0 0 100 100"><path fill="currentColor" fill-rule="evenodd" d="M28 30 V18 a2 2 0 0 1 2-2 h7 a2 2 0 0 1 2 2 v7 h5.5 v-7 a2 2 0 0 1 2-2 h7 a2 2 0 0 1 2 2 v7 h5.5 v-7 a2 2 0 0 1 2-2 h7 a2 2 0 0 1 2 2 V78 a4 4 0 0 1-4 4 H32 a4 4 0 0 1-4-4 Z M50 41 a9 9 0 0 1 5.66 15.99 L58 72 H42 L44.34 56.99 A9 9 0 0 1 50 41 Z"/></svg></span><b>kale</b><i></i></div>';
     document.body.appendChild(d);
-    setTimeout(function () { d.remove(); }, 1700);
+    setTimeout(function () { d.remove(); }, 1100);
   }
 
   // ---- Izgara çizgileri boyunca akan veri paketleri ----
